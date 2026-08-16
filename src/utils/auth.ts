@@ -1,0 +1,172 @@
+import { jwtDecode } from 'jwt-decode';
+import axios from 'axios'; 
+
+// --- Token Management and Refresh Logic ---
+const TOKEN_KEY = 'devgrid_access_token';
+/**
+ * Stores the access token in localStorage.
+ * If the token is null, it removes it from storage.
+ */
+export const setAccessToken = (token: string | null) => {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+};
+
+/**
+ * Retrieves the access token from localStorage.
+ */
+export const getAccessToken = (): string | null => {
+  return localStorage.getItem(TOKEN_KEY);
+};
+
+const apiClient = axios.create({
+  baseURL: '/api', 
+  withCredentials: true, // Important for sending httpOnly cookies (refresh token)
+});
+
+apiClient.interceptors.request.use(
+  (config) => {
+    const token = getAccessToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// --- JWT Decoding and Expiration Utilities ---
+
+/**
+ * Defines the structure of the payload decoded from the JWT.
+ * Ensure this matches the payload structure your backend creates.
+ */
+export interface DecodedTokenPayload {  
+  sub: string; 
+  role: string; 
+  sid: string; 
+  iat: number;
+  exp: number; 
+}
+
+/**
+ * Decodes a JWT token to extract its payload.
+ * This function does NOT verify the token's signature. It's suitable for
+ * frontend use to read token data (like expiration).
+ *
+ * @param token The JWT token string.
+ * @returns The decoded payload, or null if the token is invalid or malformed.
+ */
+export const decodeToken = (token: string | null): DecodedTokenPayload | null => {
+  if (!token) {
+    return null;
+  }
+
+  try {
+    // The jwtDecode library will throw an error if the token is malformed.
+    const decoded = jwtDecode<DecodedTokenPayload>(token);
+    return decoded;
+  } catch (error) {
+    console.error('Failed to decode token:', error);
+    return null;
+  }
+};
+
+/**
+ * Checks if a JWT token is expired without verifying its signature.
+ *
+ * @param token The JWT token string.
+ * @returns `true` if the token is expired or invalid, `false` otherwise.
+ */
+export const isTokenExpired = (token: string | null): boolean => {
+  if (!token) {
+    return true;
+  }
+
+  const decoded = decodeToken(token);
+
+  if (!decoded || typeof decoded.exp !== 'number') {
+    return true;
+  }
+
+  const currentTime = Date.now() / 1000; // Convert to seconds
+  return decoded.exp < currentTime;
+};
+
+// --- Advanced Token Refresh Logic ---
+
+let isRefreshing = false;
+let failedQueue: { resolve: (value: unknown) => void; reject: (reason?: Error) => void; }[] = [];
+
+const processQueue = (error: Error | null, token: string | null = null) => {
+  failedQueue.forEach(prom => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
+// Response interceptor to handle token refreshing
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    // Conditions to reject immediately:
+    // 1. The error is not a 401 Unauthorized error.
+    // 2. The request was already retried (to prevent infinite loops).
+    // 3. The failed request was to the refresh token endpoint itself.
+    if (error.response?.status !== 401 || originalRequest._retry || originalRequest.url === '/auth/refresh') {
+      return Promise.reject(error);
+    }
+
+    if (isRefreshing) {
+      return new Promise((resolve, reject) => {
+        failedQueue.push({ resolve, reject });
+      })
+        .then(token => {
+          originalRequest.headers['Authorization'] = 'Bearer ' + token;
+          return apiClient(originalRequest);
+        })
+        .catch(err => {
+          return Promise.reject(err);
+        });
+    }
+
+    originalRequest._retry = true;
+    isRefreshing = true;
+
+    try {
+      // Use a new, clean axios instance for the refresh request to avoid interceptor recursion.
+      // This is crucial to prevent the refresh call from being intercepted by itself.
+      const { data } = await axios.post('/api/auth/refresh', {}, {
+        withCredentials: true, // Ensure cookies (like the refresh token) are sent
+      });
+
+      setAccessToken(data.accessToken);
+      apiClient.defaults.headers.common['Authorization'] = 'Bearer ' + data.accessToken;
+      originalRequest.headers['Authorization'] = 'Bearer ' + data.accessToken;
+      processQueue(null, data.accessToken);
+      return apiClient(originalRequest);
+    } catch (e: unknown) {
+      // Ensure we're dealing with an Error object for consistent error handling.
+      const refreshError = e instanceof Error ? e : new Error('Unknown error during token refresh');
+
+      processQueue(refreshError, null);
+      setAccessToken(null); // Logout user on refresh failure
+      // Optionally redirect to login page here
+      // window.location.href = '/login';
+      return Promise.reject(refreshError);
+    } finally {
+      isRefreshing = false;
+    }
+  }
+);
+
+export default apiClient;

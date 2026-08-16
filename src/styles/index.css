@@ -1,0 +1,100 @@
+
+@import "tailwindcss";
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap");
+
+
+@config "../../tailwind.config.ts";
+
+
+:root {
+  --color-primary: #004ac6;
+  --color-primary-container: #2563eb;
+  --color-secondary: #006c49;
+  --color-secondary-container: #6cf8bb;
+  --color-tertiary: #784b00;
+  --color-tertiary-container: #996100;
+  --color-surface: #f7f9fb;
+  --color-surface-dark: #1e293b;
+  --color-surface-bright: #f7f9fb;
+  --color-surface-container: #eceef0;
+  --color-surface-container-low: #f2f4f6;
+  --color-surface-container-high: #e6e8ea;
+  --color-surface-container-highest: #e0e3e5;
+  --color-surface-container-lowest: #ffffff;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #eeefff;
+  --color-on-secondary: #ffffff;
+  --color-on-secondary-container: #00714d;
+  --color-on-tertiary: #ffffff;
+  --color-on-tertiary-container: #ffeedd;
+  --color-on-surface: #191c1e;
+  --color-on-surface-variant: #434655;
+  --color-heading-gray: #111827;
+  --color-body-gray: #374151;
+  --color-background: #f7f9fb;
+  --color-background-dark: #0f172a;
+  --color-error: #ef4444;
+  --color-info: #3b82f6;
+  --color-outline: #737686;
+
+  --spacing-gutter-desktop: 24px;
+  --spacing-gutter-mobile: 16px;
+  --spacing-section-gap: 48px;
+  --spacing-container-max: 1280px;
+
+  --font-sans: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+
+
+@layer utilities {
+  .text-headline-h2 {
+    font-family: "Inter", sans-serif;
+    font-size: 30px;
+    line-height: 1.2;
+    font-weight: 600;
+  }
+
+
+  .text-body {
+    font-family: "Inter", sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    font-weight: 400;
+  }
+
+  .text-body-sm {
+    font-family: "Inter", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    font-weight: 400;
+  }
+
+  .text-label-caps {
+    font-family: "Inter", sans-serif;
+    font-size: 12px;
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+  }
+
+  .text-code {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 14px;
+    line-height: 1.6;
+    font-weight: 400;
+  }
+}
+
+/* Hide scrollbar for horizontal scrolling sections */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
