@@ -1,5 +1,6 @@
 import forms from "@tailwindcss/forms";
 import containerQueries from "@tailwindcss/container-queries";
+import plugin from "tailwindcss/plugin";
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -89,6 +90,7 @@ export default {
         "gutter-desktop": "24px",
         "section-gap": "48px",
         "sidebar-width": "280px",
+        "safe-bottom": "env(safe-area-inset-bottom)",
         "container-max": "1280px",
       },
       fontFamily: {
@@ -182,12 +184,42 @@ export default {
       height: {
         "input-sm": "44px",
         "input-md": "48px",
-        "11": "2.75rem", // for h-11
+        "11": "2.75rem",
+      },
+      keyframes: {
+        pulse: {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '.5' },
+        },
+      },
+      animation: {
+        pulse: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
       },
     },
   },
   plugins: [
     forms,
     containerQueries,
+    plugin(function ({ addBase, addUtilities }) {
+      addBase({
+        // Base styles for Material Symbols
+        ".material-symbols-outlined": {
+          fontVariationSettings: "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24",
+        },
+        // Scrollbar hiding for Webkit browsers
+        "::-webkit-scrollbar": {
+          display: "none",
+        },
+        // Scrollbar hiding for Firefox
+        "html": {
+          scrollbarWidth: "none",
+        },
+      });
+      addUtilities({
+        ".icon-fill": {
+          fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24",
+        },
+      });
+    }),
   ],
 };

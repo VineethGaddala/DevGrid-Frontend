@@ -27,7 +27,7 @@ const LoginPage: React.FC = () => {
       const { data } = await api.post<authResponse>("/auth/login", { email, password });
       setAccessToken(data.accessToken); 
       console.log("Login successful:", data.user);
-      navigate("/");
+      navigate("/home");
     } catch (error) {
       if (error instanceof AxiosError && error.response) {
         setServerError(error.response.data.message || "An unknown error occurred.");

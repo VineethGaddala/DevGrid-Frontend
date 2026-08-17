@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import type { RoleStack } from '../types/roleTarget';
 import { roleStacks } from '../data/RolesTarget';
+import apiClient, { setAccessToken } from '../utils/auth';
+import { isAxiosError } from 'axios';
 
 // Local RoleCard Component
-const RoleCard: React.FC<{ role: RoleStack }> = ({ role }) => {
-  const [isExpanded, setIsExpanded] = React.useState(false);
+const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => void, isLoading: boolean }> = ({ role, onSelect, isLoading }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const toggleExpanded = () => {
     setIsExpanded(!isExpanded);
@@ -56,18 +59,44 @@ const RoleCard: React.FC<{ role: RoleStack }> = ({ role }) => {
               ? 'bg-primary/5 hover:bg-primary/10 text-primary border border-primary/20'
               : 'bg-surface-container-high text-on-surface-variant border border-outline-variant cursor-not-allowed'
             }`}
-          disabled={!role.availability}
-          onClick={ role.availability? handleSubmit : null }
+          disabled={!role.availability || isLoading}
+          onClick={() => role.availability && onSelect(role.title)}
         >
-          {role.availability ? `Select ${role.title.split(':')[0]}` : 'Coming soon...'}
+          {isLoading ? 'Selecting...' : (role.availability ? `Select ${role.title.split(':')[0]}` : 'Coming soon...')}
         </button>
       </div>
     </div>
   );
 };
 
-
 const FullStackRolesPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (roleTitle: string) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await apiClient.post('/roles/selectRole', { roleTitle });
+      const { accessToken } = response.data;
+      if (accessToken) {
+        setAccessToken(accessToken); // Store the new token with the techRole
+      }
+      alert(`You have selected the ${roleTitle} path!`);
+      navigate('/home');
+    } catch (err) {
+      let message = 'An unexpected error occurred.';
+      if (isAxiosError(err) && err.response) {
+        message = err.response.data.message || message;
+      }
+      setError(message);
+      console.error("Failed to select role:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <>
       {/* Global styles for Material Symbols */}
@@ -81,18 +110,19 @@ const FullStackRolesPage: React.FC = () => {
 
         <main className="pt-24 px-gutter-mobile md:px-gutter-desktop max-w-container-max mx-auto">
           <div className="mb-section-gap max-w-3xl">
-            {/* <div className="inline-flex items-center gap-2 bg-surface-container-high px-3 py-1 rounded-full mb-4">
-              <span className="material-symbols-outlined text-sm text-primary">code</span>
-              <span className="font-label-caps text-label-caps text-on-surface-variant uppercase">Role Specification</span>
-            </div> */}
             <h1 className="font-headline-h3 text-headline-h3 text-heading-gray mb-4">Full Stack Developer</h1>
             <p className="font-body-lg text-body-lg text-body-gray">The Full Stack Developer role encompasses multiple technology stacks. Choose the path that best aligns with your career goals and interests. Each specialization offers unique challenges and opportunities.</p>
           </div>
 
+          {error && (
+            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-6" role="alert">
+              <span className="block sm:inline">{error}</span>
+            </div>
+          )}
           {/* Role Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {roleStacks.map((stack) => (
-              <RoleCard key={stack.title} role={stack} />
+              <RoleCard key={stack.title} role={stack} onSelect={handleSubmit} isLoading={isLoading} />
             ))}
           </div>
         </main>

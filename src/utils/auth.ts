@@ -50,6 +50,8 @@ export interface DecodedTokenPayload {
   sid: string; 
   iat: number;
   exp: number; 
+  state: 'NEW_USER' | 'ROLE_CHOSEN' | 'ONBOARDING_COMPLETED';
+  techRole: string | null;
 }
 
 /**
@@ -95,6 +97,8 @@ export const isTokenExpired = (token: string | null): boolean => {
   const currentTime = Date.now() / 1000; // Convert to seconds
   return decoded.exp < currentTime;
 };
+
+
 
 // --- Advanced Token Refresh Logic ---
 
@@ -161,7 +165,7 @@ apiClient.interceptors.response.use(
       processQueue(refreshError, null);
       setAccessToken(null); // Logout user on refresh failure
       // Optionally redirect to login page here
-      // window.location.href = '/login';
+      window.location.href = '/login'; 
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

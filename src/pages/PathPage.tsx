@@ -1,0 +1,176 @@
+import React, { useEffect, useMemo } from 'react';
+import Header from '../components/Header'; // Assuming Header is a shared component
+import { useNavigate } from 'react-router-dom';
+import {getAccessToken, decodeToken, type DecodedTokenPayload} from '../utils/auth'
+
+// Define a type for the path node data
+interface PathNodeData {
+  id: number;
+  title: string;
+  status: 'completed' | 'active' | 'locked';
+  icon: string;
+  description?: string; // For completed/active nodes
+  position: 'left' | 'right'; // For alternating layout
+}
+
+// Dummy data for the path nodes
+const pathNodes: PathNodeData[] = [
+  { id: 1, title: 'HTML Basics', status: 'active', icon: 'html', position: 'left' },
+  { id: 2, title: 'CSS Fundamentals', status: 'locked', icon: 'style', position: 'right' },
+  { id: 3, title: 'JavaScript Basics', status: 'locked', icon: 'javascript', position: 'left' },
+  { id: 4, title: 'Tailwind CSS', status: 'locked', icon: 'water_drop', position: 'right' },
+  { id: 5, title: 'Git & GitHub', status: 'locked', icon: 'commit', position: 'left' },
+  { id: 6, title: 'React.js', status: 'locked', icon: 'webhook', position: 'right' },
+  { id: 7, title: 'Node.js', status: 'locked', icon: 'dns', position: 'left' },
+  { id: 8, title: 'Express.js', status: 'locked', icon: 'api', position: 'right' },
+  { id: 9, title: 'PostgreSQL', status: 'locked', icon: 'database', position: 'left' },
+  { id: 10, title: 'MongoDB', status: 'locked', icon: 'database', position: 'right' },
+];
+
+interface PathNodeProps {
+  node: PathNodeData;
+  isFirstActive: boolean;
+  user: DecodedTokenPayload ;
+}
+
+const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
+  const isCompleted = node.status === 'completed';
+  const isActive = node.status === 'active';
+  const isClickable = isCompleted || isActive;
+  const isLocked = node.status === 'locked';
+
+
+  const iconContainerClasses = `w-16 h-16 rounded-full flex items-center justify-center shadow-sm border-4 mb-3 relative z-10 ${
+    isCompleted
+      ? 'bg-primary text-on-primary border-surface ring-4 ring-primary/20'
+      : isActive
+      ? 'w-20 h-20 bg-surface text-primary border-primary animate-pulse ring-8 ring-primary/10'
+      : 'bg-surface-variant text-outline shadow-none border-surface opacity-70'
+  }`;
+
+  const navigate = useNavigate();
+
+  const handleNodeClick = () => {
+    if (isClickable) {
+      // Format the title for the URL (e.g., "HTML Basics" -> "html-basics")
+      const urlTitle = node.title.toLowerCase().replace(/\s+/g, '-');
+      const userTechRole = user.techRole?.toLowerCase().replace(/\s+/g, '-')
+      navigate(`/resources/${userTechRole}/${urlTitle}`);
+    }
+  };
+
+  const iconSizeClass = isCompleted ? 'text-[32px]' : isActive ? 'text-[40px]' : 'text-[28px]';
+  const iconFillClass = isCompleted ? 'icon-fill' : '';
+
+  const textContainerClasses = `text-center bg-surface px-3 py-1.5 rounded-lg shadow-sm border border-surface-variant ${isClickable ? 'group-hover:shadow-md transition-shadow' : ''} ${
+    isLocked ? 'opacity-70' : ''
+  }`;
+
+  const titleClasses = `font-headline-h3 text-body font-bold ${
+    isLocked ? 'text-on-surface-variant' : 'text-on-surface'
+  }`;
+
+  const descriptionClasses = `font-body-sm text-body-sm ${
+    isCompleted ? 'text-on-surface-variant' : isActive ? 'text-primary font-medium' : 'hidden'
+  }`;
+  
+  const nodeClasses = `relative flex flex-col items-center w-full group ${
+    node.position === 'left' ? 'translate-x-[-20%]' : 'translate-x-[20%]'
+  } ${
+    isClickable ? 'cursor-pointer' : ''
+  }`;
+
+  return (
+    <div className={nodeClasses} onClick={handleNodeClick}>
+      {/* Horizontal line for left-positioned nodes */}
+      {/* {node.position === 'left' && (
+      {node.position === 'left' && (
+        <div className="absolute -right-4 top-1/2 w-1/2 h-1 border-t-2 border-primary -z-10 hidden md:block"></div>
+      )} */}
+      )}
+      <div className={iconContainerClasses}>
+        <span className={`material-symbols-outlined ${iconFillClass} ${iconSizeClass}`}>
+          {node.icon} 
+        </span>
+        {isActive && isFirstActive && (
+          <div className="absolute -top-12 bg-inverse-surface text-inverse-on-surface font-label-caps text-label-caps px-4 py-2 rounded-lg whitespace-nowrap shadow-lg flex items-center gap-1">
+            Start
+            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 border-4 border-transparent border-t-inverse-surface"></div>
+          </div>
+        )}
+      </div>
+      <div className={textContainerClasses}>
+        <h3 className={titleClasses}>{node.title}</h3>
+        {node.description && <p className={descriptionClasses}>{node.description}</p>}
+      </div>
+    </div>
+  );
+};
+
+const PathPage: React.FC = () => {
+
+  const user = useMemo(() => {
+    const token = getAccessToken();
+    return decodeToken(token);
+  }, []); // Decode token only on initial render
+
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    // Redirect if user is not logged in or hasn't chosen a role yet.
+    if (!user) {
+      navigate('/login');
+    } else if (user.state === 'NEW_USER') {
+      navigate('/roles'); // Guide user to select a role first
+    }
+  }, [user, navigate]);
+
+  const pathTitle = "MERN Stack Path";  
+  const completionPercentage = 0; // Example value
+
+  // Find the first active node to determine if the "Start" tooltip should be shown
+  const firstActiveNodeIndex = pathNodes.findIndex(node => node.status === 'active');
+
+  return (
+    <>
+    {/* Render only if user is available */}
+    {user && (
+
+    <div className="bg-surface text-on-surface font-body antialiased min-h-screen flex flex-col relative overflow-x-hidden">
+
+      <Header pathname="/path" /> 
+
+      <div className="fixed top-14 w-full bg-surface/90 backdrop-blur-md z-40 border-b border-surface-variant px-gutter-mobile py-3 flex flex-col gap-2">
+        <div className="flex justify-between items-end">
+          <h1 className="font-headline-h3 text-lg md:text-headline-h3 text-on-surface">{pathTitle}</h1>
+          <span className="font-label-caps text-label-caps text-primary">{completionPercentage}% COMPLETED</span>
+        </div>
+        <div className="w-full h-2 bg-surface-variant rounded-full overflow-hidden">
+          <div
+            className="h-full bg-primary rounded-full transition-all duration-1000"
+            style={{ width: `${completionPercentage}%` }}
+          ></div>
+        </div>
+      </div>
+
+      {/* Main Path Content */}
+      <main className="flex-1 w-full max-w-md mx-auto pt-32 pb-24 px-gutter-mobile relative mt-12">
+        {/* Central Track Line */}
+        <div className="absolute left-1/2 top-32 bottom-24 w-1 -ml-[0.5px] bg-surface-variant z-0 rounded-full"></div>
+        <div className="relative z-10 flex flex-col items-center gap-12 w-full">
+          {pathNodes.map((node, index) => (
+            <PathNode key={node.id} node={node} isFirstActive={index === firstActiveNodeIndex} user={user} />
+          ))}
+        </div>
+      </main>
+
+      {/* The BottomNavBar from the HTML snippet is assumed to be a shared layout component
+          and is not included directly in this page component.
+      */}
+    </div>
+    )}
+    </>
+  );
+};
+
+export default PathPage;
