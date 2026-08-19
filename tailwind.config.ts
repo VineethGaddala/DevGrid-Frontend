@@ -14,7 +14,10 @@ export default {
   theme: {
     extend: {
       colors: {
-        "primary": "#004ac6",
+        "primary": {
+          DEFAULT: "#004ac6",
+          "10": "rgba(0, 74, 198, 0.1)", // For hover:bg-primary/10
+        },
         "primary-container": "#2563eb",
         "on-primary": "#ffffff",
         "on-primary-container": "#eeefff",

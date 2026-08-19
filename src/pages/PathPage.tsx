@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import Header from '../components/Header'; // Assuming Header is a shared component
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import {getAccessToken, decodeToken, type DecodedTokenPayload} from '../utils/auth'
 
 // Define a type for the path node data
@@ -30,7 +30,7 @@ const pathNodes: PathNodeData[] = [
 interface PathNodeProps {
   node: PathNodeData;
   isFirstActive: boolean;
-  user: DecodedTokenPayload ;
+  user: DecodedTokenPayload | null;
 }
 
 const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
@@ -54,7 +54,7 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
     if (isClickable) {
       // Format the title for the URL (e.g., "HTML Basics" -> "html-basics")
       const urlTitle = node.title.toLowerCase().replace(/\s+/g, '-');
-      const userTechRole = user.techRole?.toLowerCase().replace(/\s+/g, '-')
+      const userTechRole = user?.techRole?.toLowerCase().replace(/\s+/g, '-')
       navigate(`/resources/${userTechRole}/${urlTitle}`);
     }
   };
@@ -84,10 +84,8 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
     <div className={nodeClasses} onClick={handleNodeClick}>
       {/* Horizontal line for left-positioned nodes */}
       {/* {node.position === 'left' && (
-      {node.position === 'left' && (
         <div className="absolute -right-4 top-1/2 w-1/2 h-1 border-t-2 border-primary -z-10 hidden md:block"></div>
       )} */}
-      )}
       <div className={iconContainerClasses}>
         <span className={`material-symbols-outlined ${iconFillClass} ${iconSizeClass}`}>
           {node.icon} 
@@ -114,16 +112,7 @@ const PathPage: React.FC = () => {
     return decodeToken(token);
   }, []); // Decode token only on initial render
 
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    // Redirect if user is not logged in or hasn't chosen a role yet.
-    if (!user) {
-      navigate('/login');
-    } else if (user.state === 'NEW_USER') {
-      navigate('/roles'); // Guide user to select a role first
-    }
-  }, [user, navigate]);
+  // const navigate = useNavigate();
 
   const pathTitle = "MERN Stack Path";  
   const completionPercentage = 0; // Example value
@@ -134,7 +123,7 @@ const PathPage: React.FC = () => {
   return (
     <>
     {/* Render only if user is available */}
-    {user && (
+    {user?.state !== 'NEW_USER' && (
 
     <div className="bg-surface text-on-surface font-body antialiased min-h-screen flex flex-col relative overflow-x-hidden">
 
@@ -168,6 +157,24 @@ const PathPage: React.FC = () => {
           and is not included directly in this page component.
       */}
     </div>
+    )}
+    {user?.state === 'NEW_USER' && (
+      <div className="bg-background text-on-surface font-body antialiased min-h-screen flex flex-col">
+        <Header pathname="/path" />
+        <main className="flex-1 flex flex-col items-center justify-center text-center px-gutter-mobile space-y-6">
+          {/* <span className="material-symbols-outlined text-6xl text-primary">explore</span> */}
+          <h1 className="text-headline-h2 text-heading-gray max-w-sm">
+            Choose a Tech Role
+          </h1>
+          <p className="text-body text-body-gray max-w-md">
+            Your personalized learning path will appear here once you've selected a career goal.
+          </p>
+          <Link to="/roles" className="bg-primary hover:bg-primary-container text-on-primary font-body text-body font-semibold py-3 px-8 rounded-full shadow-sm transition-colors duration-200 active:scale-95 flex items-center gap-2">
+            Explore Roles
+            <span className="material-symbols-outlined text-sm">arrow_forward</span>
+          </Link>
+        </main>
+      </div>
     )}
     </>
   );

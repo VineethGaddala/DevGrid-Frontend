@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 // import NameLogo from '../assets/DevGrid name & tagline svg.svg'
-import { api } from '../services/api';
+import apiClient from '../utils/auth';
 import { AxiosError } from 'axios';
 import { type authResponse } from '../types/authTypes'
 import { setAccessToken } from '../utils/auth';
@@ -128,6 +128,8 @@ const SignUpForm: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [isSigningUpAsAdmin, setIsSigningUpAsAdmin] = useState(false);
+  const [adminKey, setAdminKey] = useState('');
   const [errors, setErrors] = useState({
     fullName: '',
     email: '',
@@ -183,10 +185,11 @@ const SignUpForm: React.FC = () => {
     setIsLoading(true);
     try {
       
-      const { data } = await api.post<authResponse>('/auth/signup', {
+      const { data } = await apiClient.post<authResponse>('/auth/signup', {
         fullName,
         email,
         password,
+        adminKey,
       });
 
       // Handle success - e.g., store token, redirect user
@@ -260,6 +263,32 @@ const SignUpForm: React.FC = () => {
         aria-invalid={!!errors.confirmPassword}
       />
       {errors.confirmPassword && <p className="text-sm text-error -mt-2">{errors.confirmPassword}</p>}
+
+      {/* Admin Signup Checkbox */}
+      <div className="flex items-center pt-2">
+        <input
+          id="isSigningUpAsAdmin"
+          type="checkbox"
+          className="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded"
+          checked={isSigningUpAsAdmin}
+          onChange={(e) => setIsSigningUpAsAdmin(e.target.checked)}
+        />
+        <label htmlFor="isSigningUpAsAdmin" className="ml-2 block text-sm text-on-surface-variant font-body-sm">
+          Sign up as Administrator
+        </label>
+      </div>
+
+      {isSigningUpAsAdmin && (
+        <InputField
+          id="adminKey"
+          label="Admin Key"
+          icon="key"
+          type="password"
+          placeholder="Enter admin registration key"
+          value={adminKey}
+          onChange={(e) => setAdminKey(e.target.value)}
+        />
+      )}
 
       {serverError && <p className="text-sm text-center text-error">{serverError}</p>}
 

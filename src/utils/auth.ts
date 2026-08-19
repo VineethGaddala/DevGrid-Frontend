@@ -23,7 +23,7 @@ export const getAccessToken = (): string | null => {
 };
 
 const apiClient = axios.create({
-  baseURL: '/api', 
+  baseURL: '/api', // Use the Vite proxy
   withCredentials: true, // Important for sending httpOnly cookies (refresh token)
 });
 

@@ -1,7 +1,7 @@
 // src/pages/LoginPage.tsx
 import React, { useState } from "react";
 import {  Link, useNavigate } from "react-router-dom";
-import { api } from "../services/api";
+import apiClient from "../utils/auth";
 import { AxiosError } from "axios";
 import { type authResponse } from "../types/authTypes";
 import { setAccessToken } from "../utils/auth";
@@ -12,6 +12,7 @@ const LoginPage: React.FC = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isAdminLogin, setIsAdminLogin] = useState(false);
   const [serverError, setServerError] = useState("");
 
   const togglePasswordVisibility = () => {
@@ -23,8 +24,12 @@ const LoginPage: React.FC = () => {
     setServerError("");
     setIsLoading(true);
 
-    try {
-      const { data } = await api.post<authResponse>("/auth/login", { email, password });
+    try { 
+      const { data } = await apiClient.post<authResponse>("/auth/login", {
+        email,
+        password,
+        isAdminLogin, // Send the admin login flag to the backend
+      });
       setAccessToken(data.accessToken); 
       console.log("Login successful:", data.user);
       navigate("/home");
@@ -143,6 +148,25 @@ const LoginPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {/* Admin Login Checkbox */}
+          <div className="flex items-center mt-4">
+            <input
+              id="isAdminLogin"
+              type="checkbox"
+              className="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded"
+              checked={isAdminLogin}
+              onChange={(e) => setIsAdminLogin(e.target.checked)}
+            />
+            <label
+              htmlFor="isAdminLogin"
+              className="ml-2 block text-sm text-on-surface-variant font-body-sm"
+            >
+              Log in as Administrator
+            </label>
+          </div>
+
+
 
           {serverError && (
             <p className="text-sm text-center text-error -mt-1">{serverError}</p>
