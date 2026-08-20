@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import Header from '../components/Header'; // Assuming Header is a shared component
 import { useNavigate, Link } from 'react-router-dom';
-import {getAccessToken, decodeToken, type DecodedTokenPayload} from '../utils/auth'
+import { isAxiosError } from 'axios';
+import apiClient, {getAccessToken, decodeToken, type DecodedTokenPayload} from '../utils/auth'
 
 // Define a type for the path node data
+// The backend will provide the title, we will determine the rest on the frontend
 interface PathNodeData {
   id: number;
   title: string;
@@ -12,20 +14,6 @@ interface PathNodeData {
   description?: string; // For completed/active nodes
   position: 'left' | 'right'; // For alternating layout
 }
-
-// Dummy data for the path nodes
-const pathNodes: PathNodeData[] = [
-  { id: 1, title: 'HTML Basics', status: 'active', icon: 'html', position: 'left' },
-  { id: 2, title: 'CSS Fundamentals', status: 'locked', icon: 'style', position: 'right' },
-  { id: 3, title: 'JavaScript Basics', status: 'locked', icon: 'javascript', position: 'left' },
-  { id: 4, title: 'Tailwind CSS', status: 'locked', icon: 'water_drop', position: 'right' },
-  { id: 5, title: 'Git & GitHub', status: 'locked', icon: 'commit', position: 'left' },
-  { id: 6, title: 'React.js', status: 'locked', icon: 'webhook', position: 'right' },
-  { id: 7, title: 'Node.js', status: 'locked', icon: 'dns', position: 'left' },
-  { id: 8, title: 'Express.js', status: 'locked', icon: 'api', position: 'right' },
-  { id: 9, title: 'PostgreSQL', status: 'locked', icon: 'database', position: 'left' },
-  { id: 10, title: 'MongoDB', status: 'locked', icon: 'database', position: 'right' },
-];
 
 interface PathNodeProps {
   node: PathNodeData;
@@ -54,8 +42,11 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
     if (isClickable) {
       // Format the title for the URL (e.g., "HTML Basics" -> "html-basics")
       const urlTitle = node.title.toLowerCase().replace(/\s+/g, '-');
-      const userTechRole = user?.techRole?.toLowerCase().replace(/\s+/g, '-')
-      navigate(`/resources/${userTechRole}/${urlTitle}`);
+      const userTechRole = user?.techRole?.toLowerCase().replace(/\s+/g, '-');
+      // Ensure userTechRole is a string before navigating
+      if (userTechRole) {
+        navigate(`/resources/${userTechRole}/${urlTitle}`);
+      }
     }
   };
 
@@ -107,14 +98,78 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
 
 const PathPage: React.FC = () => {
 
+  const [pathNodes, setPathNodes] = useState<PathNodeData[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const user = useMemo(() => {
     const token = getAccessToken();
     return decodeToken(token);
   }, []); // Decode token only on initial render
 
-  // const navigate = useNavigate();
+  useEffect(() => {
+    const fetchPathData = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        if (user?.techRole) {
+            // The role title might contain spaces or special characters
+            const encodedTitle = encodeURIComponent(user.techRole);
+            const response = await apiClient.get(`/admin/paths/title/${encodedTitle}`);
+            const pathData = response.data;
+            console.log("DEBUG: PATHDATA", pathData);
 
-  const pathTitle = "MERN Stack Path";  
+            interface resourceType {
+                url: string;
+                title: "primary" | "secondary";
+                type: "VIDEO" | "ARTICLE" | "DOCUMENTATION";
+              }
+            interface technology {
+              icon: string;
+              name: string;
+              order: number;
+              resources: resourceType[]
+            }
+  
+            if (pathData && pathData.technologiesJson) {
+              // The backend gives us an object like: { "HTML": "html_icon", "CSS": "css_icon", ... }
+              const technologies = Object.entries(pathData.technologiesJson);
+              // The value is an object like { icon: "html_icon", name: "HTML", ... }
+              const nodes: PathNodeData[] = technologies.map(([key, value]: [string, unknown], index) => ({
+                id: index + 1,
+                title: (value as technology).name || key, // Prefer name from object, fallback to key
+                // For now, let's make the first one active and the rest locked.
+                // This logic can be expanded later based on user progress.
+                status: index === 0 ? 'active' : 'locked',
+                icon: (value as technology).icon,
+                position: index % 2 === 0 ? 'left' : 'right',
+                description: index === 0 ? 'Start here' : undefined,
+              }));
+              setPathNodes(nodes);
+            } else {
+              setError("Could not find the learning path details.");
+            }
+        } else if (user?.state === 'ROLE_CHOSEN') {
+            // This case handles if the token is valid but techRole is missing for some reason
+            setError("Your learning path is not properly configured. Please try selecting your role again.");
+        }
+      } catch (err: unknown) {
+        console.error("Failed to fetch path data:", err);
+        if (isAxiosError(err)) {
+            setError(err.response?.data?.message || "An error occurred while fetching your learning path.");
+        } else {
+            setError("An unexpected error occurred.");
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+      fetchPathData();
+  }, [user]);
+
+
+  const pathTitle = user?.techRole || "Your Learning Path";  
   const completionPercentage = 0; // Example value
 
   // Find the first active node to determine if the "Start" tooltip should be shown
@@ -127,11 +182,11 @@ const PathPage: React.FC = () => {
 
     <div className="bg-surface text-on-surface font-body antialiased min-h-screen flex flex-col relative overflow-x-hidden">
 
-      <Header pathname="/path" /> 
+      <Header /> 
 
       <div className="fixed top-14 w-full bg-surface/90 backdrop-blur-md z-40 border-b border-surface-variant px-gutter-mobile py-3 flex flex-col gap-2">
         <div className="flex justify-between items-end">
-          <h1 className="font-headline-h3 text-lg md:text-headline-h3 text-on-surface">{pathTitle}</h1>
+          <h1 className="font-headline-h3 text-lg md:text-headline-h3 text-on-surface truncate pr-4">{pathTitle}</h1>
           <span className="font-label-caps text-label-caps text-primary">{completionPercentage}% COMPLETED</span>
         </div>
         <div className="w-full h-2 bg-surface-variant rounded-full overflow-hidden">
@@ -145,12 +200,20 @@ const PathPage: React.FC = () => {
       {/* Main Path Content */}
       <main className="flex-1 w-full max-w-md mx-auto pt-32 pb-24 px-gutter-mobile relative mt-12">
         {/* Central Track Line */}
-        <div className="absolute left-1/2 top-32 bottom-24 w-1 -ml-[0.5px] bg-surface-variant z-0 rounded-full"></div>
-        <div className="relative z-10 flex flex-col items-center gap-12 w-full">
-          {pathNodes.map((node, index) => (
-            <PathNode key={node.id} node={node} isFirstActive={index === firstActiveNodeIndex} user={user} />
-          ))}
-        </div>
+        {isLoading ? (
+          <div className="text-center text-body-gray">Loading your path...</div>
+        ) : error ? (
+          <div className="text-center text-error bg-error-container p-4 rounded-lg">{error}</div>
+        ) : (
+          <>
+            <div className="absolute left-1/2 top-32 bottom-24 w-1 -ml-[0.5px] bg-surface-variant z-0 rounded-full"></div>
+            <div className="relative z-10 flex flex-col items-center gap-12 w-full">
+              {pathNodes.map((node, index) => (
+                <PathNode key={node.id} node={node} isFirstActive={index === firstActiveNodeIndex} user={user} />
+              ))}
+            </div>
+          </>
+        )}
       </main>
 
       {/* The BottomNavBar from the HTML snippet is assumed to be a shared layout component
@@ -160,7 +223,7 @@ const PathPage: React.FC = () => {
     )}
     {user?.state === 'NEW_USER' && (
       <div className="bg-background text-on-surface font-body antialiased min-h-screen flex flex-col">
-        <Header pathname="/path" />
+        <Header />
         <main className="flex-1 flex flex-col items-center justify-center text-center px-gutter-mobile space-y-6">
           {/* <span className="material-symbols-outlined text-6xl text-primary">explore</span> */}
           <h1 className="text-headline-h2 text-heading-gray max-w-sm">

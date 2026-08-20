@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useParams } from 'react-router-dom';
 import Header from '../components/Header'; 
 
 const ResourcePage: React.FC = () => {
     const { technology: topic } = useParams<{ technology: string }>();
-    const [isFullScreen, setIsFullScreen] = useState(false);
     
     // Capitalize the topic for display, e.g., "html-basics" -> "HTML Basics"
     const pageTitle = topic
@@ -13,27 +12,18 @@ const ResourcePage: React.FC = () => {
 
     return (
         <div className="bg-background text-on-background min-h-screen flex flex-col font-body">
-            <Header pathname="/resources" />
+            <Header />
 
-            <main className="flex-1 max-w-container-max mx-auto w-full px-gutter-mobile md:px-gutter-desktop py-8 pb-32 md:pb-8">
+            <main className="flex-1   w-full px-gutter-mobile md:px-gutter-desktop py-8 pb-32 md:pb-8">
                 <div className="flex justify-between items-center mb-6 mt-8">
-                    <h1 className="font-headline-h2 text-headline-h2 text-heading-gray">{pageTitle}</h1>
-                    <button 
-                        onClick={() => setIsFullScreen(!isFullScreen)}
-                        className="hidden md:flex items-center gap-2 px-4 py-2 rounded-input border border-outline-variant text-on-surface-variant font-body-sm font-semibold hover:bg-surface-container-low transition-colors active:scale-95 duration-150"
-                    >
-                        <span className="material-symbols-outlined text-lg">
-                            {isFullScreen ? 'fullscreen_exit' : 'fullscreen'}
-                        </span>
-                        {isFullScreen ? 'Exit Fullscreen' : 'Fullscreen'}
-                    </button>
+                    <h1 className="font-headline-h2 text-headline-h2 text-heading-gray">{pageTitle.toUpperCase()}</h1>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
                 {/* Video & Controls Section */}
-                <section className={`flex flex-col gap-6 transition-all duration-300 ${isFullScreen ? 'md:col-span-11' : 'md:col-span-9'}`}>
-                    <div className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm flex items-center justify-center relative overflow-hidden group cursor-pointer">
-                        <div
+                <section className="flex flex-col gap-6 transition-all duration-300 md:col-span-9">
+                    <div >
+                        {/* <div
                             className="absolute inset-0 bg-cover bg-center w-full h-full opacity-60"
                             style={{ backgroundImage: "url('https://lh3.googleusercontent.com/aida-public/AB6AXuDq0s8Aqx73HhrI-pAvj-WYHkxHsfHXb49mNunB3GguDlF_hr6SL1yCXWdh5CY-fBZelmRuN66ZjnT2Lbg3iZgDMcXMBD8-Fn4Fq4F-Y5KCOOPcKIIBz8-pVM7EZiayvoHwx4qz_J1Viq-0arcNNgKLG2kiFnHJQk73gSa2CBzoY8JpBOonJ4xnxEix3D251Kaaf9ykAO4oQ-am7oSbKc2UNg7H6mKtOkCbhew2wt8Q-Umx-FYsoy-k1jnyk_CBy93MTODa-G0M-W0G4bU')" }}
                             aria-label="A clean, modern coding tutorial placeholder graphic showing abstract HTML syntax on a dark slate background."
@@ -42,11 +32,15 @@ const ResourcePage: React.FC = () => {
                             <span className="material-symbols-outlined text-white text-4xl icon-fill">
                                 play_arrow
                             </span>
-                        </div>
-                        {/* Mock progress bar */}
-                        <div className="absolute bottom-0 left-0 w-full h-1 bg-surface-variant">
-                            <div className="h-full bg-primary w-1/3"></div>
-                        </div>
+                        </div> */}
+                        <iframe 
+                            className="w-full h-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm flex items-center justify-center relative overflow-hidden group cursor-pointer"
+                            width="560" 
+                            height="315" 
+                            src={}
+                            title="YouTube video player" 
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share">
+                        </iframe>
                     </div>
                     <div className="flex justify-between items-center mt-2">
                         <button className="px-6 py-2 rounded-input border border-primary text-primary font-body-sm font-semibold hover:bg-primary/10 transition-colors active:scale-95 duration-150">
@@ -59,7 +53,7 @@ const ResourcePage: React.FC = () => {
                 </section>
 
                 {/* AI Assistant Section */}
-                <section className={`flex flex-col bg-surface-container-lowest border border-outline-variant rounded-card shadow-sm overflow-hidden transition-all duration-300 ${isFullScreen ? 'hidden' : 'md:col-span-3 h-[60vh] min-h-[500px]'}`}>
+                <section className="flex flex-col bg-surface-container-lowest border border-outline-variant rounded-card shadow-sm overflow-hidden transition-all duration-300 md:col-span-3 h-[60vh] min-h-[500px]">
                     <div className="px-6 py-4 border-b border-outline-variant bg-surface-container-low flex items-center gap-3">
                         <span className="material-symbols-outlined text-primary">smart_toy</span>
                         <h3 className="font-headline-h3 text-headline-h3 text-heading-gray">Ask your doubts</h3>

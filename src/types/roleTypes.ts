@@ -4,7 +4,6 @@ export interface Role {
   title: string;
   description: string;
   imageUrl: string;
-  imageAlt: string;
   techStack: string[];
   availability: boolean;
 }

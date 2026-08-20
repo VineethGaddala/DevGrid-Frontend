@@ -1,10 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
-import type { RoleStack } from '../types/roleTarget';
-import { roleStacks } from '../data/RolesTarget';
+import type { RoleStack } from '../types/roleTarget'; // This can be updated or removed if not used elsewhere
 import apiClient, { setAccessToken } from '../utils/auth';
-import { isAxiosError } from 'axios';
+import { AxiosError, isAxiosError } from 'axios';
+
+// Define a type for the data coming from the /api/admin/paths endpoint
+interface PathData {
+  id: string;
+  title: string;
+  description: string;
+  complexity: string;
+  salary: string;
+  employers: string;
+  roleId: string;
+  technologiesJson: Record<string, unknown>;
+  // You can add other properties from the 'path' model if needed
+}
 
 // Local RoleCard Component
 const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => void, isLoading: boolean }> = ({ role, onSelect, isLoading }) => {
@@ -19,14 +31,14 @@ const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => voi
       <div className="p-6 flex flex-col gap-5 h-full">
         <div className="flex flex-col gap-1">
           <h3 className="font-headline-h3 text-headline-h3 text-heading-gray">{role.title}</h3>
-        </div>
+        </div> 
         <div className="flex flex-col gap-3 py-4 border-y border-outline-variant/20 flex-grow">
           <div className="flex flex-col gap-1">
             <p className="font-code text-code text-on-surface bg-surface-container-low p-2 rounded-md whitespace-pre-wrap leading-tight">
-              {isExpanded || role.techStack.length <= 40
-                ? role.techStack
-                : `${role.techStack.substring(0, 40)}... `}
-              {role.techStack.length > 40 && (
+              {isExpanded || (role.description && role.description.length <= 40)
+                ? role.description
+                : `${role.description.substring(0, 40)}... `}
+              {role.description.length > 40 && (
                 <button
                   onClick={toggleExpanded}
                   className="text-primary text-sm font-medium focus:outline-none hover:underline"
@@ -40,7 +52,7 @@ const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => voi
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-surface-container-low p-3 rounded-lg">
-              <span className="block text-label-caps font-label-caps text-on-surface-variant uppercase mb-1">Salary Range</span>
+              <span className="block text-label-caps font-label-caps text-on-surface-variant uppercase mb-1">Freshser Salary</span>
               <span className="font-body text-body font-semibold text-heading-gray">{role.salary}</span>
             </div>
             <div className="bg-surface-container-low p-3 rounded-lg">
@@ -50,7 +62,7 @@ const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => voi
           </div>
           <div className="flex flex-col gap-1 mt-auto pt-2">
             <span className="font-label-caps text-label-caps text-on-surface-variant">Best Employers</span>
-            <span className="font-body-sm text-body-sm text-on-surface">{role.bestEmployers}</span>
+            <span className="font-body-sm text-body-sm text-on-surface">{Array.isArray(role.employers) ? role.employers.join(', ') : role.employers}</span>
           </div>
         </div>
         <button
@@ -71,8 +83,33 @@ const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => voi
 
 const FullStackRolesPage: React.FC = () => {
   const navigate = useNavigate();
+  const [roleStacks, setRoleStacks] = useState<RoleStack[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetching, setIsFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchPaths = async () => {
+      try {
+        const response = await apiClient.get('/admin/paths');
+        // Assuming the backend returns an array of paths that match the RoleStack structure
+        // You might need to map the response data to fit the RoleStack interface
+        setRoleStacks(response.data.map((path: PathData) => ({
+          ...path,
+          techStack: path.technologiesJson ? Object.keys(path.technologiesJson).join(', ') : '',
+          availability: true,
+        })));
+      } catch (err: unknown) {
+        if(err instanceof AxiosError) setError(err.message)
+        setError('Failed to fetch role paths.');
+      } finally {
+        setIsFetching(false);
+        console.log("DEBUG: path data", roleStacks );
+      }
+    };
+
+    fetchPaths();
+  }, []);
 
   const handleSubmit = async (roleTitle: string) => {
     setIsLoading(true);
@@ -106,7 +143,7 @@ const FullStackRolesPage: React.FC = () => {
         }
       `}</style>
       <div className="bg-background text-on-background font-body min-h-screen pb-24">
-        <Header pathname="/roles" />
+        <Header />
 
         <main className="pt-24 px-gutter-mobile md:px-gutter-desktop max-w-container-max mx-auto">
           <div className="mb-section-gap max-w-3xl">
@@ -119,12 +156,19 @@ const FullStackRolesPage: React.FC = () => {
               <span className="block sm:inline">{error}</span>
             </div>
           )}
-          {/* Role Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {roleStacks.map((stack) => (
-              <RoleCard key={stack.title} role={stack} onSelect={handleSubmit} isLoading={isLoading} />
-            ))}
-          </div>
+          {isFetching ? (
+            <div className="text-center p-8">Loading roles...</div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {roleStacks.map((stack) => (
+                <RoleCard 
+                  key={stack.id || stack.title} 
+                  role={stack} 
+                  onSelect={handleSubmit} 
+                  isLoading={isLoading} />
+              ))}
+            </div>
+          )}
         </main>
 
       </div>

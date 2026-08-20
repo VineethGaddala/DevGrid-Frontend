@@ -9,7 +9,7 @@ export const RoleCard: React.FC<{ role: Role }> = ({ role }) => {
         <img
           className="w-full h-full object-cover"
           src={role.imageUrl}
-          alt={role.imageAlt}
+          alt={role.title}
           loading="lazy"
         />
       </div>

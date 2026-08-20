@@ -6,7 +6,7 @@ const AdminDashboardPage: React.FC = () => {
   return (
     <>
       <Header />
-      <div className="p-8 max-w-4xl mx-auto mt-12">
+      <div className="p-8 max-w-4xl mx-auto my-12">
         <h1 className="font-headline-h2 text-headline-h2 text-heading-gray mb-6">
           Admin Dashboard
         </h1>
