@@ -1,19 +1,35 @@
 import React, { useMemo, useEffect, useState } from 'react';
 import Header from '../components/Header'; // Assuming Header is a shared component
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link} from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import apiClient, {getAccessToken, decodeToken, type DecodedTokenPayload} from '../utils/auth'
 
 // Define a type for the path node data
 // The backend will provide the title, we will determine the rest on the frontend
 interface PathNodeData {
-  id: number;
+  id: string; // Use technology name as a unique ID
   title: string;
   status: 'completed' | 'active' | 'locked';
   icon: string;
   description?: string; // For completed/active nodes
   position: 'left' | 'right'; // For alternating layout
 }
+
+interface Resources{
+    title: string;
+    url: string;
+    type: "ARTICLE" | "VIDEO" ;
+}
+
+interface PathTechnology {
+  order: number;
+  name: string;
+  icon: string;
+  resources: Resources[];
+  status: 'LOCKED' | 'ACTIVE' | 'COMPLETED';
+}
+
+
 
 interface PathNodeProps {
   node: PathNodeData;
@@ -40,12 +56,12 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
 
   const handleNodeClick = () => {
     if (isClickable) {
-      // Format the title for the URL (e.g., "HTML Basics" -> "html-basics")
-      const urlTitle = node.title.toLowerCase().replace(/\s+/g, '-');
+      // Format the title for the URL (e.g., "HTML" -> "html")
+      const urlTitle = node.title.toLowerCase().replace(/\s+/g, ' ');
       const userTechRole = user?.techRole?.toLowerCase().replace(/\s+/g, '-');
       // Ensure userTechRole is a string before navigating
       if (userTechRole) {
-        navigate(`/resources/${userTechRole}/${urlTitle}`);
+        navigate(`/resources/${userTechRole}/${encodeURIComponent(urlTitle)}`);
       }
     }
   };
@@ -99,9 +115,10 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
 const PathPage: React.FC = () => {
 
   const [pathNodes, setPathNodes] = useState<PathNodeData[]>([]);
+  const [pathTitle, setPathTitle] = useState("Your Learning Path");
+  const [completionPercentage, setCompletionPercentage] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   const user = useMemo(() => {
     const token = getAccessToken();
     return decodeToken(token);
@@ -111,46 +128,47 @@ const PathPage: React.FC = () => {
     const fetchPathData = async () => {
       setIsLoading(true);
       setError(null);
-      try {
-        if (user?.techRole) {
-            // The role title might contain spaces or special characters
-            const encodedTitle = encodeURIComponent(user.techRole);
-            const response = await apiClient.get(`/admin/paths/title/${encodedTitle}`);
-            const pathData = response.data;
-            console.log("DEBUG: PATHDATA", pathData);
 
-            interface resourceType {
-                url: string;
-                title: "primary" | "secondary";
-                type: "VIDEO" | "ARTICLE" | "DOCUMENTATION";
+      try {
+        // Any user past onboarding (the backend serves the active path regardless of state)
+        if (user && user.state !== 'NEW_USER') {
+          // NEW: Fetch the combined path and progress data from one endpoint
+          const response = await apiClient.get('/users/me/path');
+          const pathData = response.data;
+
+          if (pathData && pathData.technologiesJson) {
+            setPathTitle(pathData.title);
+
+            const technologies = pathData.technologiesJson;
+
+            const completedCount = technologies.filter((t: PathTechnology) => t.status === 'COMPLETED').length;
+            const totalCount = technologies.length;
+            setCompletionPercentage(totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0);
+
+            const nodes: PathNodeData[] = technologies.map((tech: PathTechnology, index: number) => {
+              let description: string | undefined;
+              if (tech.status === 'COMPLETED') {
+                description = 'Completed';
+              } else if (tech.status === 'ACTIVE') {
+                description = 'Start here';
               }
-            interface technology {
-              icon: string;
-              name: string;
-              order: number;
-              resources: resourceType[]
-            }
-  
-            if (pathData && pathData.technologiesJson) {
-              // The backend gives us an object like: { "HTML": "html_icon", "CSS": "css_icon", ... }
-              const technologies = Object.entries(pathData.technologiesJson);
-              // The value is an object like { icon: "html_icon", name: "HTML", ... }
-              const nodes: PathNodeData[] = technologies.map(([key, value]: [string, unknown], index) => ({
-                id: index + 1,
-                title: (value as technology).name || key, // Prefer name from object, fallback to key
-                // For now, let's make the first one active and the rest locked.
-                // This logic can be expanded later based on user progress.
-                status: index === 0 ? 'active' : 'locked',
-                icon: (value as technology).icon,
+              
+              return {
+                id: tech.name, // Use name as a key
+                title: tech.name,
+                status: tech.status.toLowerCase(), // API sends 'COMPLETED', 'ACTIVE', 'LOCKED'
+                icon: tech.icon,
                 position: index % 2 === 0 ? 'left' : 'right',
-                description: index === 0 ? 'Start here' : undefined,
-              }));
-              setPathNodes(nodes);
-            } else {
-              setError("Could not find the learning path details.");
-            }
-        } else if (user?.state === 'ROLE_CHOSEN') {
-            // This case handles if the token is valid but techRole is missing for some reason
+                description: description,
+              };
+            });
+
+            setPathNodes(nodes);
+          } else {
+            setError("Could not find the learning path details.");
+          }
+        } else {
+            // NEW_USER or missing/decoded user: there is no active path to load yet.
             setError("Your learning path is not properly configured. Please try selecting your role again.");
         }
       } catch (err: unknown) {
@@ -165,12 +183,8 @@ const PathPage: React.FC = () => {
       }
     };
 
-      fetchPathData();
-  }, [user]);
-
-
-  const pathTitle = user?.techRole || "Your Learning Path";  
-  const completionPercentage = 0; // Example value
+    fetchPathData();
+  }, [user]); // Re-fetch only when user object changes
 
   // Find the first active node to determine if the "Start" tooltip should be shown
   const firstActiveNodeIndex = pathNodes.findIndex(node => node.status === 'active');

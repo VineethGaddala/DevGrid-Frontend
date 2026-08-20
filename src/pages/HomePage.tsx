@@ -1,10 +1,111 @@
-import { useMemo } from 'react';
+import { useMemo, useEffect, useState } from 'react';
 import Header from '../components/Header';
-import CourseCard from '../components/CourseCard';
 import { getAccessToken, decodeToken } from '../utils/auth';
-import { Link } from 'react-router-dom';
-// import { api } from '../services/api';
-import { courses } from '../data/HomeData';
+import { Link, useNavigate } from 'react-router-dom';
+import apiClient from '../utils/auth';
+
+interface TechResource {
+  title: string;
+  url: string;
+  type: 'VIDEO' | 'ARTICLE' | 'DOCUMENTATION';
+}
+
+interface Technology {
+  order: number;
+  name: string;
+  icon: string;
+  resources: TechResource[];
+  status?: 'LOCKED' | 'ACTIVE' | 'COMPLETED';
+}
+
+interface VideoCardProps {
+  title: string;
+  technologyName: string;
+  videoUrl: string | null;
+  isLocked: boolean;
+  isActive: boolean;
+  userTechRole?: string | null;
+}
+
+const getYouTubeEmbedUrl = (url: string | null): string | null => {
+  if (!url) return null;
+
+  let videoId: string | null = null;
+  try {
+    const urlObj = new URL(url);
+    if (urlObj.hostname === 'youtu.be') {
+      videoId = urlObj.pathname.slice(1);
+    } else if (urlObj.hostname.includes('youtube.com')) {
+      videoId = urlObj.searchParams.get('v');
+    }
+  } catch {
+    if (url.length === 11 && !url.includes('/')) videoId = url;
+  }
+
+  return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+};
+
+const VideoCard: React.FC<VideoCardProps> = ({ title, technologyName, videoUrl, isLocked, isActive, userTechRole }) => {
+  const navigate = useNavigate();
+  const embedUrl = getYouTubeEmbedUrl(videoUrl);
+
+  const handleClick = () => {
+    if (!userTechRole) return;
+    const urlTitle = technologyName.toLowerCase().replace(/\s+/g, ' ');
+    const roleSlug = userTechRole.toLowerCase().replace(/\s+/g, '-');
+    navigate(`/resources/${roleSlug}/${encodeURIComponent(urlTitle)}`);
+  };
+
+  return (
+    <div className="min-w-[280px] bg-surface-container-lowest rounded-xl border border-surface-variant shadow-sm overflow-hidden flex flex-col snap-center snap-always transition-transform hover:-translate-y-1 duration-300 cursor-pointer" onClick={handleClick}>
+      <div className="h-32 bg-surface-container relative">
+        {embedUrl ? (
+          <iframe
+            className="w-full h-full"
+            src={embedUrl}
+            title={technologyName}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        ) : videoUrl ? (
+          <img className="w-full h-full object-cover" src={videoUrl} alt={technologyName} />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-surface-container">
+            <span className="material-symbols-outlined text-4xl text-outline">{isLocked ? 'lock' : 'play_circle'}</span>
+          </div>
+        )}
+        {isActive && (
+          <div className="absolute top-2 right-2 bg-primary text-on-primary text-[10px] font-label-caps px-2 py-0.5 rounded-full">
+            Active
+          </div>
+        )}
+        {isLocked && (
+          <div className="absolute top-2 right-2 bg-surface-variant text-on-surface-variant text-[10px] font-label-caps px-2 py-0.5 rounded-full">
+            Locked
+          </div>
+        )}
+      </div>
+      <div className="p-4 flex flex-col flex-1 space-y-2">
+        <div>
+          <span className="inline-block px-2 py-0.5 rounded-full font-label-caps text-[10px] mb-2 bg-primary-fixed text-on-primary-fixed-variant">
+            {technologyName}
+          </span>
+          <h3 className="font-headline-h3 text-[18px] font-semibold text-heading-gray leading-tight line-clamp-2">
+            {title}
+          </h3>
+        </div>
+        <div className="mt-auto">
+          <div className="flex justify-between font-body-sm text-xs text-body-gray">
+            <span>{isLocked ? 'Locked' : isActive ? 'Start here' : 'Available'}</span>
+            <span className="material-symbols-outlined text-sm">
+              {isLocked ? 'lock' : isActive ? 'play_arrow' : 'check_circle'}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export default function Home() {
   const userState = useMemo(() => {
@@ -13,9 +114,52 @@ export default function Home() {
     return decoded?.state;
   }, []);
 
+  const user = useMemo(() => {
+    const token = getAccessToken();
+    return decodeToken(token);
+  }, []);
+
+  const [technologies, setTechnologies] = useState<Technology[]>([]);
+  const [isLoadingPath, setIsLoadingPath] = useState(false);
+  const [pathError, setPathError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchPath = async () => {
+      if (userState === 'NEW_USER' || userState === undefined || userState === null) {
+        return;
+      }
+
+      setIsLoadingPath(true);
+      setPathError(null);
+
+      try {
+        const response = await apiClient.get('/users/me/path');
+        const pathData = response.data;
+        const techs = (pathData.technologiesJson as Technology[]) || [];
+        setTechnologies(techs);
+      } catch (err: unknown) {
+        if (err && typeof err === 'object' && 'response' in err) {
+          const axiosError = err as { response?: { data?: { message?: string } } };
+          setPathError(axiosError.response?.data?.message || 'Failed to load learning path.');
+        } else {
+          setPathError('Failed to load learning path.');
+        }
+      } finally {
+        setIsLoadingPath(false);
+      }
+    };
+
+    fetchPath();
+  }, [userState]);
+
+  const activeTech = technologies.find(t => t.status === 'ACTIVE');
+  const nextLockedTech = technologies.find(t => t.status === 'LOCKED');
+
+  const videoCards = [activeTech, nextLockedTech].filter((tech): tech is Technology => Boolean(tech));
+
   return (
     <div className="bg-background text-on-surface font-body pt-14 pb-20 md:pb-0 antialiased min-h-screen">
-      <Header pathname="/home" />
+      <Header />
 
       <main className="px-gutter-mobile pt-6 pb-6 space-y-section-gap max-w-container-max mx-auto">
         
@@ -35,60 +179,59 @@ export default function Home() {
         </section>
       )}
 
-      {userState === 'ROLE_CHOSEN' && (
-      <>
-        <section className="bg-surface-container-low rounded-xl p-8 flex flex-col items-center text-center space-y-4 border border-outline-variant">
-            <span className="material-symbols-outlined text-5xl text-primary">celebration</span>
-            <h2 className="text-headline-h2 text-heading-gray">
-              You're All Set!
-            </h2>
-            <p className="text-body text-body-gray max-w-md">
-              You've successfully chosen your role. Now it's time master the technologies. Let's look at the path ahead.
-            </p>
-            <Link to="/path" className="bg-primary hover:bg-primary/90 text-on-primary font-body text-body font-semibold py-3 px-8 rounded-full shadow-sm transition-colors duration-200 active:scale-95 flex items-center gap-2">
-              Learning Path
-              <span className="material-symbols-outlined text-sm">arrow_forward</span>
-            </Link>
-          </section>
-          
-          <section className="space-y-4 px-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-headline-h2 text-heading-gray">Start Learning</h2>
-              <a
-                className="text-body-sm text-primary hover:underline font-semibold flex items-center gap-1"
-                href="#"
-              >
-                View all <span className="material-symbols-outlined text-sm">chevron_right</span>
-              </a>
-            </div>
+      {(userState === 'ROLE_CHOSEN' || userState === 'ONBOARDING_COMPLETED') && (
+        <>
+          <section className="bg-surface-container-low rounded-xl p-8 flex flex-col items-center text-center space-y-4 border border-outline-variant">
+              <span className="material-symbols-outlined text-5xl text-primary">celebration</span>
+              <h2 className="text-headline-h2 text-heading-gray">
+                You're All Set!
+              </h2>
+              <p className="text-body text-body-gray max-w-md">
+                You've successfully chosen your role. Now it's time master the technologies. Let's look at the path ahead.
+              </p>
+              <Link to="/path" className="bg-primary hover:bg-primary/90 text-on-primary font-body text-body font-semibold py-3 px-8 rounded-full shadow-sm transition-colors duration-200 active:scale-95 flex items-center gap-2">
+                Learning Path
+                <span className="material-symbols-outlined text-sm">arrow_forward</span>
+              </Link>
+            </section>
+            
+            <section className="space-y-4 px-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-headline-h2 text-heading-gray">Start Learning</h2>
+                <Link
+                  to="/path"
+                  className="text-body-sm text-primary hover:underline font-semibold flex items-center gap-1"
+                >
+                  View all <span className="material-symbols-outlined text-sm">chevron_right</span>
+                </Link>
+              </div>
 
-            <div className="flex overflow-x-auto gap-4 pb-4 no-scrollbar -mx-gutter-mobile px-gutter-mobile snap-x snap-mandatory">
-              {courses.map((course) => (
-                <CourseCard key={course.title} {...course} />
-              ))}
-            </div>
-          </section>
+              {isLoadingPath ? (
+                <div className="text-center text-body-gray py-8">Loading your videos...</div>
+              ) : pathError ? (
+                <div className="text-center text-error bg-error-container p-4 rounded-lg">{pathError}</div>
+              ) : videoCards.length > 0 ? (
+                <div className="flex overflow-x-auto gap-4 pb-4 no-scrollbar -mx-gutter-mobile px-gutter-mobile snap-x snap-mandatory">
+                  {videoCards.map((tech) => {
+                    const primaryVideo = tech.resources.find(r => r.type === 'VIDEO' && r.title === 'primary');
+                    return (
+                      <VideoCard
+                        key={tech.name}
+                        title={primaryVideo?.title || `${tech.name} Lesson`}
+                        technologyName={tech.name}
+                        videoUrl={primaryVideo?.url || null}
+                        isLocked={tech.status === 'LOCKED'}
+                        isActive={tech.status === 'ACTIVE'}
+                        userTechRole={user?.techRole}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-center text-body-gray py-8">No videos available yet.</div>
+              )}
+            </section>
         </>
-        )}
-
-        {(userState === 'ONBOARDING_COMPLETED' ) && (
-          <section className="space-y-4 px-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-headline-h2 text-heading-gray">Start Learning</h2>
-              <a
-                className="text-body-sm text-primary hover:underline font-semibold flex items-center gap-1"
-                href="#"
-              >
-                View all <span className="material-symbols-outlined text-sm">chevron_right</span>
-              </a>
-            </div>
-
-            <div className="flex overflow-x-auto gap-4 pb-4 no-scrollbar -mx-gutter-mobile px-gutter-mobile snap-x snap-mandatory">
-              {courses.map((course) => (
-                <CourseCard key={course.title} {...course} />
-              ))}
-            </div>
-          </section>
         )}
       </main>
     </div>

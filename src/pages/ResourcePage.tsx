@@ -1,10 +1,94 @@
-import React from 'react';
-import { useParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import Header from '../components/Header'; 
+import apiClient, { decodeToken, getAccessToken } from '../utils/auth';
+import { isAxiosError } from 'axios';
+
+interface ResourceType {
+    url: string;
+    title: "primary" | "secondary";
+    type: "VIDEO" | "ARTICLE" | "DOCUMENTATION";
+}
+
+interface Technology {
+    icon: string;
+    name: string;
+    order: number;
+    resources: ResourceType[];
+}
+
+const getYouTubeEmbedUrl = (url: string | null): string | null => {
+    if (!url) return null;
+
+    let videoId: string | null = null;
+    try {
+        const urlObj = new URL(url);
+        if (urlObj.hostname === 'youtu.be') {
+            videoId = urlObj.pathname.slice(1);
+        } else if (urlObj.hostname.includes('youtube.com')) {
+            videoId = urlObj.searchParams.get('v');
+        }
+    } catch (e) {
+        // If it's not a full URL, it might just be the video ID.
+        // This is a simple check; more robust parsing might be needed if formats vary. test
+        if (url.length === 11 && !url.includes('/')) videoId = url;
+        console.log(e);
+    }
+
+    return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+};
 
 const ResourcePage: React.FC = () => {
-    const { technology: topic } = useParams<{ technology: string }>();
+    const { role, technology: topic } = useParams<{ role: string; technology: string }>();
+    const [videoUrl, setVideoUrl] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [activeTechName, setActiveTechName] = useState<string | null>(null);
+    const navigate = useNavigate();
     
+    const user = useMemo(() => {
+        const token = getAccessToken();
+        return decodeToken(token);
+    }, []); // Decode token only on initial render
+
+    useEffect(() => {
+        if (role && topic) {
+            console.log(decodeURIComponent(role).replace(/-/g, ' '), decodeURIComponent(topic).replace(/-/g, ' '))
+            apiClient.get(`/admin/paths/title/${user?.techRole}`)
+                .then(response => {
+                    // The backend returns the raw Path model, so technologies live under
+                    // technologiesJson.technologies (an object wrapper), not directly on technologiesJson.
+                    const technologies: Technology[] = response.data?.technologiesJson ?? [];
+                    const decodedTopic = decodeURIComponent(topic).replace(/-/g, ' ');
+                    const techData = technologies.find(t => t.name.toLowerCase() === decodedTopic.toLowerCase());
+
+                    // Store the canonical technology name so progress updates match the backend.
+                    setActiveTechName(techData?.name ?? null);
+
+                    const primaryVideo = techData?.resources?.find((r: ResourceType) => r.type === 'VIDEO' && r.title === 'primary');
+                    const embedUrl = getYouTubeEmbedUrl(primaryVideo?.url || null);
+                    setVideoUrl(embedUrl);
+                })
+                .catch(err => setError(isAxiosError(err) ? err.message : 'Failed to load resource.'))
+                .finally(() => setIsLoading(false));
+        }
+    }, [role, topic, user?.techRole]);
+
+    const handleNextClick = async () => {
+        // Use the canonical technology name (from the master path) so it matches
+        // the stored UserTechnologyProgress.technologyName on the backend.
+        const technologyName = activeTechName ?? decodeURIComponent(topic ?? '').replace(/-/g, ' ');
+        if (!technologyName) return;
+
+        try {
+            await apiClient.post('/users/progress', { technologyName });
+            navigate('/path');
+        } catch (err) {
+            const message = isAxiosError(err) ? err.message : 'Could not update progress.';
+            setError(message);
+        }
+    };
+
     // Capitalize the topic for display, e.g., "html-basics" -> "HTML Basics"
     const pageTitle = topic
         ? topic.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
@@ -21,33 +105,40 @@ const ResourcePage: React.FC = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
                 {/* Video & Controls Section */}
-                <section className="flex flex-col gap-6 transition-all duration-300 md:col-span-9">
-                    <div >
-                        {/* <div
-                            className="absolute inset-0 bg-cover bg-center w-full h-full opacity-60"
-                            style={{ backgroundImage: "url('https://lh3.googleusercontent.com/aida-public/AB6AXuDq0s8Aqx73HhrI-pAvj-WYHkxHsfHXb49mNunB3GguDlF_hr6SL1yCXWdh5CY-fBZelmRuN66ZjnT2Lbg3iZgDMcXMBD8-Fn4Fq4F-Y5KCOOPcKIIBz8-pVM7EZiayvoHwx4qz_J1Viq-0arcNNgKLG2kiFnHJQk73gSa2CBzoY8JpBOonJ4xnxEix3D251Kaaf9ykAO4oQ-am7oSbKc2UNg7H6mKtOkCbhew2wt8Q-Umx-FYsoy-k1jnyk_CBy93MTODa-G0M-W0G4bU')" }}
-                            aria-label="A clean, modern coding tutorial placeholder graphic showing abstract HTML syntax on a dark slate background."
-                        ></div>
-                        <div className="relative z-10 w-16 h-16 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center border border-white/30 group-hover:bg-primary transition-colors duration-300">
-                            <span className="material-symbols-outlined text-white text-4xl icon-fill">
-                                play_arrow
-                            </span>
-                        </div> */}
-                        <iframe 
+                <section className="flex flex-col gap-6 transition-all duration-300 md:col-span-9"> 
+                    <div>
+                        {isLoading ? (
+                            <div className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm flex items-center justify-center">
+                                <p>Loading video...</p>
+                            </div>
+                        ) : error ? (
+                            <div className="w-full aspect-video bg-error-container text-on-error-container rounded-card border border-error shadow-sm flex items-center justify-center">
+                                <p>{error}</p>
+                            </div>
+                        ) : videoUrl ? (
+                            <iframe
                             className="w-full h-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm flex items-center justify-center relative overflow-hidden group cursor-pointer"
                             width="560" 
                             height="315" 
-                            src={}
+                            src={videoUrl}
                             title="YouTube video player" 
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share">
-                        </iframe>
+                            </iframe>
+                        ) : (
+                            <div className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm flex items-center justify-center">
+                                <p>No primary video found for this topic.</p>
+                            </div>
+                        )}
                     </div>
                     <div className="flex justify-between items-center mt-2">
                         <button className="px-6 py-2 rounded-input border border-primary text-primary font-body-sm font-semibold hover:bg-primary/10 transition-colors active:scale-95 duration-150">
                             Previous
                         </button>
-                        <button className="px-6 py-2 rounded-input bg-primary text-on-primary font-body-sm font-semibold hover:bg-primary-container transition-colors shadow-sm active:scale-95 duration-150">
-                            Test
+                        <button 
+                            onClick={handleNextClick}
+                            className="px-6 py-2 rounded-input bg-primary text-on-primary font-body-sm font-semibold hover:bg-primary-container transition-colors shadow-sm active:scale-95 duration-150"
+                        >
+                            Next
                         </button>
                     </div>
                 </section>
