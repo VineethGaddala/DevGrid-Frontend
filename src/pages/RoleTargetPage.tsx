@@ -20,11 +20,11 @@ interface PathData {
 
 // Local RoleCard Component
 const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => void, isLoading: boolean }> = ({ role, onSelect, isLoading }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+  // const [isExpanded, setIsExpanded] = useState(false);
 
-  const toggleExpanded = () => {
-    setIsExpanded(!isExpanded);
-  };
+  // const toggleExpanded = () => {
+  //   setIsExpanded(!isExpanded);
+  // };
 
   return (
     <div className="bg-surface-container-lowest rounded-xl border border-surface-container-high shadow-sm sm-px-2 sm-py-6 flex flex-col hover:border-primary-container transition-colors group">
@@ -35,7 +35,7 @@ const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => voi
         <div className="flex flex-col gap-3 py-4 border-y border-outline-variant/20 flex-grow">
           <div className="flex flex-col gap-1">
             <p className="font-code text-code text-on-surface bg-surface-container-low p-2 rounded-md whitespace-pre-wrap leading-tight">
-              {isExpanded || (role.description && role.description.length <= 40)
+              {/* {isExpanded || (role.description && role.description.length <= 40)
                 ? role.description
                 : `${role.description.substring(0, 40)}... `}
               {role.description.length > 40 && (
@@ -45,14 +45,15 @@ const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => voi
                 >
                   {isExpanded ? 'Show Less' : 'Show More'}
                 </button>
-              )}
+              )} */}
+              {role.description}
             </p>
           </div>
           <div className="flex flex-col gap-2 mt-2">
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-surface-container-low p-3 rounded-lg">
-              <span className="block text-label-caps font-label-caps text-on-surface-variant uppercase mb-1">Freshser Salary</span>
+              <span className="block text-label-caps font-label-caps text-on-surface-variant uppercase mb-1">Salary</span>
               <span className="font-body text-body font-semibold text-heading-gray">{role.salary}</span>
             </div>
             <div className="bg-surface-container-low p-3 rounded-lg">
@@ -68,13 +69,13 @@ const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => voi
         <button
           className={`w-full h-11 rounded-[10px] font-body text-body font-medium transition-colors mt-auto
             ${role.availability
-              ? 'bg-primary/5 hover:bg-primary/10 text-primary border border-primary/20'
-              : 'bg-surface-container-high text-on-surface-variant border border-outline-variant cursor-not-allowed'
+              ? 'bg-primary/10 hover:bg-primary/10 text-primary border border-primary/20'
+              : 'bg-surface-container-high text-on-surface-variant  bg-outline-variant cursor-not-allowed'
             }`}
           disabled={!role.availability || isLoading}
           onClick={() => role.availability && onSelect(role.title)}
         >
-          {isLoading ? 'Selecting...' : (role.availability ? `Select ${role.title.split(':')[0]}` : 'Coming soon...')}
+          {isLoading ? 'Selecting...' : (role.availability ? `Select ${role.title.split(' ')[0]}` : 'Coming soon...')}
         </button>
       </div>
     </div>
@@ -91,7 +92,7 @@ const FullStackRolesPage: React.FC = () => {
   useEffect(() => {
     const fetchPaths = async () => {
       try {
-        const response = await apiClient.get('/admin/paths');
+        const response = await apiClient.get('/paths');
         // Assuming the backend returns an array of paths that match the RoleStack structure
         // You might need to map the response data to fit the RoleStack interface
         setRoleStacks(response.data.map((path: PathData) => ({
@@ -104,7 +105,6 @@ const FullStackRolesPage: React.FC = () => {
         setError('Failed to fetch role paths.');
       } finally {
         setIsFetching(false);
-        console.log("DEBUG: path data", roleStacks );
       }
     };
 

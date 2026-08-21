@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import Header from '../components/Header'; 
+import Header from '../components/Header';
+import AI_Assistant from '../components/AI_Assistant';
 import apiClient, { decodeToken, getAccessToken } from '../utils/auth';
 import { isAxiosError } from 'axios';
 
@@ -54,7 +55,7 @@ const ResourcePage: React.FC = () => {
     useEffect(() => {
         if (role && topic) {
             console.log(decodeURIComponent(role).replace(/-/g, ' '), decodeURIComponent(topic).replace(/-/g, ' '))
-            apiClient.get(`/admin/paths/title/${user?.techRole}`)
+            apiClient.get(`/paths/title/${user?.techRole}`)
                 .then(response => {
                     // The backend returns the raw Path model, so technologies live under
                     // technologiesJson.technologies (an object wrapper), not directly on technologiesJson.
@@ -88,6 +89,10 @@ const ResourcePage: React.FC = () => {
             setError(message);
         }
     };
+
+    const handlePreviosClick = async()=>{
+        navigate('/path');
+    }
 
     // Capitalize the topic for display, e.g., "html-basics" -> "HTML Basics"
     const pageTitle = topic
@@ -131,7 +136,10 @@ const ResourcePage: React.FC = () => {
                         )}
                     </div>
                     <div className="flex justify-between items-center mt-2">
-                        <button className="px-6 py-2 rounded-input border border-primary text-primary font-body-sm font-semibold hover:bg-primary/10 transition-colors active:scale-95 duration-150">
+                        <button 
+                        
+                        onClick={handlePreviosClick}
+                        className="px-6 py-2 rounded-input border border-primary text-primary font-body-sm font-semibold hover:bg-primary/10 transition-colors active:scale-95 duration-150">
                             Previous
                         </button>
                         <button 
@@ -144,39 +152,7 @@ const ResourcePage: React.FC = () => {
                 </section>
 
                 {/* AI Assistant Section */}
-                <section className="flex flex-col bg-surface-container-lowest border border-outline-variant rounded-card shadow-sm overflow-hidden transition-all duration-300 md:col-span-3 h-[60vh] min-h-[500px]">
-                    <div className="px-6 py-4 border-b border-outline-variant bg-surface-container-low flex items-center gap-3">
-                        <span className="material-symbols-outlined text-primary">smart_toy</span>
-                        <h3 className="font-headline-h3 text-headline-h3 text-heading-gray">Ask your doubts</h3>
-                    </div>
-                    <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
-                        {/* User Message */}
-                        <div className="flex gap-4 items-start self-end max-w-[80%]">
-                            <div className="bg-primary text-on-primary px-4 py-3 rounded-2xl rounded-tr-none text-body-sm shadow-sm">
-                                Why do we use the main tag?
-                            </div>
-                        </div>
-                        {/* AI Message Placeholder */}
-                        <div className="flex gap-4 items-start max-w-[80%]">
-                            <div className="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center shrink-0">
-                                <span className="material-symbols-outlined text-primary text-sm">smart_toy</span>
-                            </div>
-                            {/* AI response would go here */}
-                        </div>
-                    </div>
-                    <div className="p-4 border-t border-outline-variant bg-surface">
-                        <div className="relative flex items-center">
-                            <input
-                                className="w-full pl-4 pr-12 py-3 rounded-input border border-outline-variant bg-white focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all text-body-sm font-body text-on-surface"
-                                placeholder="Type your doubt here..."
-                                type="text"
-                            />
-                            <button className="absolute right-2 p-2 text-primary hover:bg-surface-container-low rounded-lg transition-colors flex items-center justify-center">
-                                <span className="material-symbols-outlined icon-fill">send</span>
-                            </button>
-                        </div>
-                    </div>
-                </section>
+                <AI_Assistant />
                 </div>
             </main>
         </div>

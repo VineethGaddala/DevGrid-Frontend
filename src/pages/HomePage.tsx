@@ -18,6 +18,15 @@ interface Technology {
   status?: 'LOCKED' | 'ACTIVE' | 'COMPLETED';
 }
 
+interface RoleTeaser {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl?: string;
+  techStack?: string[];
+  availability?: boolean;
+}
+
 interface VideoCardProps {
   title: string;
   technologyName: string;
@@ -119,9 +128,39 @@ export default function Home() {
     return decodeToken(token);
   }, []);
 
+  const [availablePaths, setAvailablePaths] = useState<RoleTeaser[]>([]);
+  const [isLoadingPaths, setIsLoadingPaths] = useState(false);
+  const [pathError, setPathError] = useState<string | null>(null);
+
   const [technologies, setTechnologies] = useState<Technology[]>([]);
   const [isLoadingPath, setIsLoadingPath] = useState(false);
-  const [pathError, setPathError] = useState<string | null>(null);
+  const [pathProgressError, setPathProgressError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchPaths = async () => {
+      if (userState !== 'NEW_USER') return;
+
+      setIsLoadingPaths(true); 
+      setPathError(null);
+
+      try {
+        const response = await apiClient.get('/roles');
+        const paths: RoleTeaser[] = response.data;
+        setAvailablePaths(paths);
+      } catch (err: unknown) {
+        if (err && typeof err === 'object' && 'response' in err) {
+          const axiosError = err as { response?: { data?: { message?: string } } };
+          setPathError(axiosError.response?.data?.message || 'Failed to load learning paths.');
+        } else {
+          setPathError('Failed to load learning paths.');
+        }
+      } finally {
+        setIsLoadingPaths(false);
+      }
+    };
+
+    fetchPaths();
+  }, [userState]);
 
   useEffect(() => {
     const fetchPath = async () => {
@@ -130,7 +169,7 @@ export default function Home() {
       }
 
       setIsLoadingPath(true);
-      setPathError(null);
+      setPathProgressError(null);
 
       try {
         const response = await apiClient.get('/users/me/path');
@@ -140,9 +179,9 @@ export default function Home() {
       } catch (err: unknown) {
         if (err && typeof err === 'object' && 'response' in err) {
           const axiosError = err as { response?: { data?: { message?: string } } };
-          setPathError(axiosError.response?.data?.message || 'Failed to load learning path.');
+          setPathProgressError(axiosError.response?.data?.message || 'Failed to load learning path.');
         } else {
-          setPathError('Failed to load learning path.');
+          setPathProgressError('Failed to load learning path.');
         }
       } finally {
         setIsLoadingPath(false);
@@ -164,18 +203,81 @@ export default function Home() {
       <main className="px-gutter-mobile pt-6 pb-6 space-y-section-gap max-w-container-max mx-auto">
         
       {userState === 'NEW_USER' && (
-        <section className="flex flex-col bg-surface items-center text-center space-y-6 pt-4 pb-8">
-          <h1 className="text-headline-h2 text-heading-gray max-w-sm">
-            Explore Interested IT Roles
-          </h1>
+        <section className="flex flex-col space-y-6 pt-4 pb-8">
+          <div className="text-center">
+            <h1 className="text-headline-h2 text-heading-gray max-w-sm mx-auto">
+              Explore Interested IT Roles
+            </h1>
+            <p className="text-body text-body-gray max-w-md mx-auto mt-2">
+              Discover the perfect career path tailored to your skills and interests in the tech industry.
+            </p>
+            <div className="mt-6">
+              <Link
+                to="/roles"
+                className="inline-flex items-center gap-1 bg-primary hover:bg-primary/90 text-on-primary font-body text-body font-semibold py-3 px-8 rounded-full shadow-sm transition-colors duration-200 active:scale-95"
+              >
+                Choose your role
+                <span className="material-symbols-outlined text-sm">arrow_forward</span>
+              </Link>
+            </div>
+          </div>
 
-          <p className="text-body text-body-gray max-w-md">
-            Discover the perfect career path tailored to your skills and interests in the tech industry.
-          </p>
-          <Link to={"/roles"} className="bg-primary hover:bg-primary-container text-on-primary font-body text-body font-semibold py-3 px-8 rounded-lg shadow-sm transition-colors duration-200 active:scale-95 flex items-center gap-2" >
-            Find your role
-            <span className="material-symbols-outlined text-sm">arrow_forward</span>
-          </Link>
+          {isLoadingPaths ? (
+            <div className="text-center text-body-gray py-8">Loading roles...</div>
+          ) : pathError ? (
+            <div className="text-center text-error bg-error-container p-4 rounded-lg">{pathError}</div>
+          ) : availablePaths.length > 0 ? (
+            <>
+              <div className="flex overflow-x-auto gap-4 pb-4 no-scrollbar -mx-gutter-mobile px-gutter-mobile snap-x snap-mandatory mt-8">
+                {availablePaths.slice(0, 3).map((path) => (
+                  <div
+                    key={path.id}
+                    className="min-w-[280px] bg-surface-container-lowest rounded-xl border border-surface-variant shadow-sm overflow-hidden flex flex-col snap-center snap-always transition-transform hover:-translate-y-1 duration-300"
+                  >
+                    <div className="p-5 flex flex-col flex-1 space-y-3">
+                      <div>
+                        <h3 className="font-headline-h3 text-[18px] font-semibold text-heading-gray leading-tight">
+                          {path.title}
+                        </h3>
+                        <p className="font-body-sm text-body-sm text-body-gray mt-1 line-clamp-2">
+                          {path.description}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2 mt-auto">
+                        {(path.techStack || []).slice(0, 4).map((tech) => (
+                          <span
+                            key={tech}
+                            className="inline-block px-2 py-0.5 rounded-full font-label-caps text-[10px] bg-primary-fixed text-on-primary-fixed-variant"
+                          >
+                            {tech}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="px-5 pb-5">
+                      <Link
+                        to="/roles"
+                        className="w-full h-10 flex items-center justify-center rounded-[10px] font-body text-body font-medium transition-colors border border-primary text-primary bg-transparent hover:bg-primary/10"
+                      >
+                        View Roles
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="text-center">
+                {/* <Link
+                  to="/roles"
+                  className="text-body-sm text-primary hover:underline font-semibold inline-flex items-center gap-1"
+                >
+                  View all roles <span className="material-symbols-outlined text-sm">chevron_right</span>
+                </Link> */}
+              </div>
+            </>
+          ) : (
+            <div className="text-center text-body-gray py-8">No roles available yet.</div>
+          )}
         </section>
       )}
 
@@ -208,8 +310,8 @@ export default function Home() {
 
               {isLoadingPath ? (
                 <div className="text-center text-body-gray py-8">Loading your videos...</div>
-              ) : pathError ? (
-                <div className="text-center text-error bg-error-container p-4 rounded-lg">{pathError}</div>
+              ) : pathProgressError ? (
+                <div className="text-center text-error bg-error-container p-4 rounded-lg">{pathProgressError}</div>
               ) : videoCards.length > 0 ? (
                 <div className="flex overflow-x-auto gap-4 pb-4 no-scrollbar -mx-gutter-mobile px-gutter-mobile snap-x snap-mandatory">
                   {videoCards.map((tech) => {

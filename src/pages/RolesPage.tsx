@@ -12,13 +12,13 @@ interface Role {
   imageUrl: string;
 }
 
-export default function RolesPage() {
+export default function RolesPage() { 
   const [roles, setRoles] = useState<Role[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    apiClient.get<Role[]>('/admin/roles')
+    apiClient.get<Role[]>('/roles')
       .then(response => {
         setRoles(response.data);
       })
@@ -40,7 +40,7 @@ export default function RolesPage() {
           </p>
         </header>
 
-        {isLoading ? (
+        {isLoading ? ( 
           <div className="text-center p-8">Loading roles...</div>
         ) : error ? (
           <div className="text-center p-8 text-error">{error}</div>

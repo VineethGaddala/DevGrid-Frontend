@@ -43,7 +43,6 @@ const PathFormPage: React.FC = () => {
     const fetchDependencies = async () => {
       try {
         const rolesResponse = await apiClient.get<Role[]>('/admin/roles');
-        console.log("DEBUG:", rolesResponse);
         setAvailableRoles(rolesResponse.data);
       } catch (err) {
         setError('Failed to fetch roles for dropdown.');
@@ -84,8 +83,6 @@ const PathFormPage: React.FC = () => {
       roleId,
       technologiesJson: technologies,
     };
-
-    console.log("DEBUG:", pathData);
 
     try {
       if (isEditing && id) {

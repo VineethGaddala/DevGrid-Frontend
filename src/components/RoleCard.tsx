@@ -3,7 +3,7 @@ import type { Role } from '../types/roleTypes';
 import { Link } from 'react-router-dom';
 
 export const RoleCard: React.FC<{ role: Role }> = ({ role }) => {
-  return (
+  return ( 
     <article className="bg-surface-container-lowest rounded-xl shadow-sm border border-surface-variant flex flex-col md:flex-row overflow-hidden hover:shadow-md transition-shadow duration-200">
       <div className="w-full md:w-1/3 lg:w-1/4 h-48 md:h-auto bg-surface-container flex-shrink-0">
         <img
