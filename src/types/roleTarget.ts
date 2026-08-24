@@ -2,14 +2,16 @@
 export type Complexity = "Intermediate" | "Advanced";
 
 export interface RoleStack {
-  id: string;
+  id?: string;
   title: string;
-  description: string;
+  description?: string;
   salary: string;
   complexity: Complexity;
   demand: string;
   fresherOpps: string;
   fresherOppsIcon?: string;
-  employers: string;
+  employers?: string;
+  bestEmployers?: string;
   availability: boolean;
+  techStack?: string;
 }

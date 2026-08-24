@@ -21,6 +21,9 @@ import PathFormPage from './pages/admin/PathFormPage';
 // --- Route Protection ---
 import ProtectedRoute from './components/ProtectedRoute';
 import ResourcePage from './pages/ResourcePage';
+import PeersPage from './pages/PeersPage';
+import NotificationsPage from './pages/NotificationsPage';
+import AlumniPage from './pages/AlumniPage';
 
 /**
  * Top-level layout to wrap the app with global providers (if any).
@@ -68,6 +71,18 @@ const router = createBrowserRouter([
       {
         path: '/resources/:role/:technology',
         element: <ProtectedRoute><ResourcePage /></ProtectedRoute>,
+      },
+      {
+        path: '/peers',
+        element: <ProtectedRoute><PeersPage /></ProtectedRoute>,
+      },
+      {
+        path: '/peers/alumni',
+        element: <ProtectedRoute><AlumniPage /></ProtectedRoute>,
+      },
+      {
+        path: '/notifications',
+        element: <ProtectedRoute><NotificationsPage /></ProtectedRoute>,
       },
       // --- Admin Routes ---
       {

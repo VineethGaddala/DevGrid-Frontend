@@ -20,6 +20,11 @@ export const navItems: NavItem[] = [
     href: '/path',
     icon: 'map',
   },
+  {
+    label: 'Peers',
+    href: '/peers',
+    icon: 'groups',
+  },
   // {
   //   label: 'Resources',
   //   href: '/resources',

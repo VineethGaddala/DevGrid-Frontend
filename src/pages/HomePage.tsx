@@ -1,8 +1,9 @@
-import { useMemo, useEffect, useState } from 'react';
+import { useCallback, useMemo, useEffect, useState } from 'react';
 import Header from '../components/Header';
 import { getAccessToken, decodeToken } from '../utils/auth';
 import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../utils/auth';
+import { subscribeToProgressUpdates } from '../utils/progressSync';
 
 interface TechResource {
   title: string;
@@ -162,34 +163,47 @@ export default function Home() {
     fetchPaths();
   }, [userState]);
 
+  const fetchPath = useCallback(async () => {
+    if (userState === 'NEW_USER' || userState === undefined || userState === null) return;
+
+    setIsLoadingPath(true);
+    setPathProgressError(null);
+
+    try {
+      const response = await apiClient.get('/users/me/path', {
+        params: { progressVersion: Date.now() },
+      });
+      const pathData = response.data;
+      const techs = (pathData.technologiesJson as Technology[]) || [];
+      setTechnologies(techs);
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'response' in err) {
+        const axiosError = err as { response?: { data?: { message?: string } } };
+        setPathProgressError(axiosError.response?.data?.message || 'Failed to load learning path.');
+      } else {
+        setPathProgressError('Failed to load learning path.');
+      }
+    } finally {
+      setIsLoadingPath(false);
+    }
+  }, [userState]);
+
   useEffect(() => {
-    const fetchPath = async () => {
-      if (userState === 'NEW_USER' || userState === undefined || userState === null) {
-        return;
-      }
+    void fetchPath();
 
-      setIsLoadingPath(true);
-      setPathProgressError(null);
-
-      try {
-        const response = await apiClient.get('/users/me/path');
-        const pathData = response.data;
-        const techs = (pathData.technologiesJson as Technology[]) || [];
-        setTechnologies(techs);
-      } catch (err: unknown) {
-        if (err && typeof err === 'object' && 'response' in err) {
-          const axiosError = err as { response?: { data?: { message?: string } } };
-          setPathProgressError(axiosError.response?.data?.message || 'Failed to load learning path.');
-        } else {
-          setPathProgressError('Failed to load learning path.');
-        }
-      } finally {
-        setIsLoadingPath(false);
-      }
+    const unsubscribe = subscribeToProgressUpdates(() => { void fetchPath(); });
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void fetchPath();
     };
 
-    fetchPath();
-  }, [userState]);
+    window.addEventListener('focus', fetchPath);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', fetchPath);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [fetchPath]);
 
   const activeTech = technologies.find(t => t.status === 'ACTIVE');
   const nextLockedTech = technologies.find(t => t.status === 'LOCKED');

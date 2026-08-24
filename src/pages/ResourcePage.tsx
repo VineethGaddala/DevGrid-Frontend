@@ -4,6 +4,7 @@ import Header from '../components/Header';
 import AI_Assistant from '../components/AI_Assistant';
 import apiClient, { decodeToken, getAccessToken } from '../utils/auth';
 import { isAxiosError } from 'axios';
+import { notifyProgressUpdated } from '../utils/progressSync';
 
 interface ResourceType {
     url: string;
@@ -82,7 +83,17 @@ const ResourcePage: React.FC = () => {
         if (!technologyName) return;
 
         try {
-            await apiClient.post('/users/progress', { technologyName });
+            const { data } = await apiClient.post<{
+                updated: boolean;
+                completedTechnology?: string;
+                nextTechnology?: string | null;
+            }>('/users/progress', { technologyName });
+            if (data.updated) {
+                notifyProgressUpdated(
+                    data.completedTechnology ?? technologyName,
+                    data.nextTechnology ?? null,
+                );
+            }
             navigate('/path');
         } catch (err) {
             const message = isAxiosError(err) ? err.message : 'Could not update progress.';

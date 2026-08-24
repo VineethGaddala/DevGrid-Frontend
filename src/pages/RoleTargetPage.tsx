@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
-import type { RoleStack } from '../types/roleTarget'; // This can be updated or removed if not used elsewhere
 import apiClient, { setAccessToken } from '../utils/auth';
 import { AxiosError, isAxiosError } from 'axios';
 
@@ -12,14 +11,25 @@ interface PathData {
   description: string;
   complexity: string;
   salary: string;
-  employers: string;
+  employers: string[];
   roleId: string;
-  technologiesJson: Record<string, unknown>;
+  technologiesJson: Array<{ name: string }>;
   // You can add other properties from the 'path' model if needed
 }
 
+interface RoleStack {
+  id: string;
+  title: string;
+  description: string;
+  salary: string;
+  complexity: string;
+  employers: string[];
+  availability: boolean;
+  techStack: string;
+}
+
 // Local RoleCard Component
-const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => void, isLoading: boolean }> = ({ role, onSelect, isLoading }) => {
+const RoleCard: React.FC<{ role: RoleStack, onSelect: (pathId: string) => void, isLoading: boolean }> = ({ role, onSelect, isLoading }) => {
   // const [isExpanded, setIsExpanded] = useState(false);
 
   // const toggleExpanded = () => {
@@ -73,7 +83,7 @@ const RoleCard: React.FC<{ role: RoleStack, onSelect: (roleTitle: string) => voi
               : 'bg-surface-container-high text-on-surface-variant  bg-outline-variant cursor-not-allowed'
             }`}
           disabled={!role.availability || isLoading}
-          onClick={() => role.availability && onSelect(role.title)}
+          onClick={() => role.availability && onSelect(role.id)}
         >
           {isLoading ? 'Selecting...' : (role.availability ? `Select ${role.title.split(' ')[0]}` : 'Coming soon...')}
         </button>
@@ -97,7 +107,7 @@ const FullStackRolesPage: React.FC = () => {
         // You might need to map the response data to fit the RoleStack interface
         setRoleStacks(response.data.map((path: PathData) => ({
           ...path,
-          techStack: path.technologiesJson ? Object.keys(path.technologiesJson).join(', ') : '',
+          techStack: Array.isArray(path.technologiesJson) ? path.technologiesJson.map((technology) => technology.name).join(', ') : '',
           availability: true,
         })));
       } catch (err: unknown) {
@@ -111,16 +121,15 @@ const FullStackRolesPage: React.FC = () => {
     fetchPaths();
   }, []);
 
-  const handleSubmit = async (roleTitle: string) => {
+  const handleSubmit = async (pathId: string) => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await apiClient.post('/roles/selectRole', { roleTitle });
+      const response = await apiClient.post('/roles/selectRole', { pathId });
       const { accessToken } = response.data;
       if (accessToken) {
         setAccessToken(accessToken); // Store the new token with the techRole
       }
-      alert(`You have selected the ${roleTitle} path!`);
       navigate('/home');
     } catch (err) {
       let message = 'An unexpected error occurred.';
