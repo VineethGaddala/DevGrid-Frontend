@@ -2,15 +2,7 @@ import { useEffect, useState } from 'react';
 import Header from '../components/Header';
 import { RoleCard } from '../components/RoleCard';
 import apiClient from '../utils/auth';
-
-interface Role {
-  id: string;
-  title: string;
-  description: string;
-  techStack: string[];
-  availability: boolean;
-  imageUrl: string;
-}
+import type { Role } from '../types/roleTypes';
 
 export default function RolesPage() { 
   const [roles, setRoles] = useState<Role[]>([]);

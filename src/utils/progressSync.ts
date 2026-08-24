@@ -1,10 +1,6 @@
-export const PROGRESS_UPDATED_EVENT = 'devgrid:progress-updated';
+import type { ProgressUpdatedDetail } from '../types/events';
 
-export interface ProgressUpdatedDetail {
-  completedTechnology: string;
-  nextTechnology: string | null;
-  updatedAt: number;
-}
+export const PROGRESS_UPDATED_EVENT = 'devgrid:progress-updated';
 
 export const notifyProgressUpdated = (
   completedTechnology: string,

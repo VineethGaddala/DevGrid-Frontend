@@ -24,6 +24,7 @@ import ResourcePage from './pages/ResourcePage';
 import PeersPage from './pages/PeersPage';
 import NotificationsPage from './pages/NotificationsPage';
 import AlumniPage from './pages/AlumniPage';
+import ProfilePage from './pages/ProfilePage';
 
 /**
  * Top-level layout to wrap the app with global providers (if any).
@@ -83,6 +84,10 @@ const router = createBrowserRouter([
       {
         path: '/notifications',
         element: <ProtectedRoute><NotificationsPage /></ProtectedRoute>,
+      },
+      {
+        path: '/profile',
+        element: <ProtectedRoute><ProfilePage /></ProtectedRoute>,
       },
       // --- Admin Routes ---
       {

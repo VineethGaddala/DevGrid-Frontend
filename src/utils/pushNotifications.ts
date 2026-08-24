@@ -1,4 +1,5 @@
 import apiClient from './auth';
+import type { PushSubscriptionResponse, VapidPublicKeyResponse } from '../types/push';
 
 const PUSH_SUBSCRIPTION_KEY = 'devgrid_push_subscription_id';
 
@@ -25,7 +26,7 @@ export const enablePushNotifications = async () => {
   if (permission !== 'granted') throw new Error('Notification permission was not granted.');
 
   const [{ data }, registration] = await Promise.all([
-    apiClient.get<{ publicKey: string }>('/push/public-key'),
+    apiClient.get<VapidPublicKeyResponse>('/push/public-key'),
     navigator.serviceWorker.register('/sw.js'),
   ]);
   await navigator.serviceWorker.ready;
@@ -36,7 +37,7 @@ export const enablePushNotifications = async () => {
     applicationServerKey: urlBase64ToUint8Array(data.publicKey),
   });
 
-  const response = await apiClient.post<{ id: string }>('/push/subscriptions', {
+  const response = await apiClient.post<PushSubscriptionResponse>('/push/subscriptions', {
     subscription: subscription.toJSON(),
   });
   localStorage.setItem(PUSH_SUBSCRIPTION_KEY, response.data.id);

@@ -2,40 +2,8 @@ import React, { useMemo, useEffect, useState } from 'react';
 import Header from '../components/Header'; // Assuming Header is a shared component
 import { useNavigate, Link} from 'react-router-dom';
 import { isAxiosError } from 'axios';
-import apiClient, {getAccessToken, decodeToken, type DecodedTokenPayload} from '../utils/auth'
-
-// Define a type for the path node data
-// The backend will provide the title, we will determine the rest on the frontend
-interface PathNodeData {
-  id: string; // Use technology name as a unique ID
-  title: string;
-  status: 'completed' | 'active' | 'locked';
-  icon: string;
-  description?: string; // For completed/active nodes
-  position: 'left' | 'right'; // For alternating layout
-}
-
-interface Resources{
-    title: string;
-    url: string;
-    type: "ARTICLE" | "VIDEO" ;
-}
-
-interface PathTechnology {
-  order: number;
-  name: string;
-  icon: string;
-  resources: Resources[];
-  status: 'LOCKED' | 'ACTIVE' | 'COMPLETED';
-}
-
-
-
-interface PathNodeProps {
-  node: PathNodeData;
-  isFirstActive: boolean;
-  user: DecodedTokenPayload | null;
-}
+import apiClient, {getAccessToken, decodeToken} from '../utils/auth';
+import type { PathNodeData, PathNodeProps, ProgressTechnology } from '../types/learningPath';
 
 const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
   const isCompleted = node.status === 'completed';
@@ -141,11 +109,11 @@ const PathPage: React.FC = () => {
 
             const technologies = pathData.technologiesJson;
 
-            const completedCount = technologies.filter((t: PathTechnology) => t.status === 'COMPLETED').length;
+            const completedCount = technologies.filter((technology: ProgressTechnology) => technology.status === 'COMPLETED').length;
             const totalCount = technologies.length;
             setCompletionPercentage(totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0);
 
-            const nodes: PathNodeData[] = technologies.map((tech: PathTechnology, index: number) => {
+            const nodes: PathNodeData[] = technologies.map((tech: ProgressTechnology, index: number) => {
               let description: string | undefined;
               if (tech.status === 'COMPLETED') {
                 description = 'Completed';

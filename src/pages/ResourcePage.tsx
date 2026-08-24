@@ -5,19 +5,7 @@ import AI_Assistant from '../components/AI_Assistant';
 import apiClient, { decodeToken, getAccessToken } from '../utils/auth';
 import { isAxiosError } from 'axios';
 import { notifyProgressUpdated } from '../utils/progressSync';
-
-interface ResourceType {
-    url: string;
-    title: "primary" | "secondary";
-    type: "VIDEO" | "ARTICLE" | "DOCUMENTATION";
-}
-
-interface Technology {
-    icon: string;
-    name: string;
-    order: number;
-    resources: ResourceType[];
-}
+import type { LearningTechnology, ProgressUpdateResponse } from '../types/learningPath';
 
 const getYouTubeEmbedUrl = (url: string | null): string | null => {
     if (!url) return null;
@@ -60,14 +48,14 @@ const ResourcePage: React.FC = () => {
                 .then(response => {
                     // The backend returns the raw Path model, so technologies live under
                     // technologiesJson.technologies (an object wrapper), not directly on technologiesJson.
-                    const technologies: Technology[] = response.data?.technologiesJson ?? [];
+                    const technologies: LearningTechnology[] = response.data?.technologiesJson ?? [];
                     const decodedTopic = decodeURIComponent(topic).replace(/-/g, ' ');
                     const techData = technologies.find(t => t.name.toLowerCase() === decodedTopic.toLowerCase());
 
                     // Store the canonical technology name so progress updates match the backend.
                     setActiveTechName(techData?.name ?? null);
 
-                    const primaryVideo = techData?.resources?.find((r: ResourceType) => r.type === 'VIDEO' && r.title === 'primary');
+                    const primaryVideo = techData?.resources?.find((resource) => resource.type === 'VIDEO' && resource.title === 'primary');
                     const embedUrl = getYouTubeEmbedUrl(primaryVideo?.url || null);
                     setVideoUrl(embedUrl);
                 })
@@ -83,11 +71,7 @@ const ResourcePage: React.FC = () => {
         if (!technologyName) return;
 
         try {
-            const { data } = await apiClient.post<{
-                updated: boolean;
-                completedTechnology?: string;
-                nextTechnology?: string | null;
-            }>('/users/progress', { technologyName });
+            const { data } = await apiClient.post<ProgressUpdateResponse>('/users/progress', { technologyName });
             if (data.updated) {
                 notifyProgressUpdated(
                     data.completedTechnology ?? technologyName,

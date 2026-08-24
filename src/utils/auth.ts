@@ -1,5 +1,6 @@
 import { jwtDecode } from 'jwt-decode';
 import axios from 'axios'; 
+import type { DecodedTokenPayload, RefreshQueueItem } from '../types/authTypes';
 
 // --- Token Management and Refresh Logic ---
 const TOKEN_KEY = 'devgrid_access_token';
@@ -39,20 +40,6 @@ apiClient.interceptors.request.use(
 );
 
 // --- JWT Decoding and Expiration Utilities ---
-
-/**
- * Defines the structure of the payload decoded from the JWT.
- * Ensure this matches the payload structure your backend creates.
- */
-export interface DecodedTokenPayload {  
-  sub: string; 
-  role: string; 
-  sid: string; 
-  iat: number;
-  exp: number; 
-  state: 'NEW_USER' | 'ROLE_CHOSEN' | 'ONBOARDING_COMPLETED';
-  techRole: string | null;
-}
 
 /**
  * Decodes a JWT token to extract its payload.
@@ -103,7 +90,7 @@ export const isTokenExpired = (token: string | null): boolean => {
 // --- Advanced Token Refresh Logic ---
 
 let isRefreshing = false;
-let failedQueue: { resolve: (value: unknown) => void; reject: (reason?: Error) => void; }[] = [];
+let failedQueue: RefreshQueueItem[] = [];
 
 const processQueue = (error: Error | null, token: string | null = null) => {
   failedQueue.forEach(prom => {

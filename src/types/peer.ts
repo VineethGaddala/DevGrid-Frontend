@@ -74,3 +74,31 @@ export interface DevGridNotification {
   readAt: string | null;
   createdAt: string;
 }
+
+export interface AlumniResponse {
+  community: { roleId: string; roleTitle: string };
+  items: PeerAlumnus[];
+  pagination: Pagination;
+}
+
+export interface LeaderboardResponse {
+  items: PeerStanding[];
+  pagination: Pagination;
+  myStanding?: PeerStanding | null;
+}
+
+export interface PeerFeedResponse {
+  items: PeerFeedItem[];
+  nextCursor: string | null;
+}
+
+export interface NotificationsResponse {
+  items: DevGridNotification[];
+  preferences: NotificationPreferences;
+}
+
+export interface EncouragementOption {
+  value: CheerTemplate;
+  label: string;
+  icon: string;
+}

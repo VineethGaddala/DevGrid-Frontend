@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
-import type { Pagination, PeerAlumnus } from '../types/peer';
+import type { AlumniResponse, Pagination, PeerAlumnus } from '../types/peer';
 import apiClient, { getAccessToken } from '../utils/auth';
 
 export default function AlumniPage() {
@@ -13,11 +13,7 @@ export default function AlumniPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadAlumni = useCallback(async (page = 1, append = false) => {
-    const { data } = await apiClient.get<{
-      community: { roleId: string; roleTitle: string };
-      items: PeerAlumnus[];
-      pagination: Pagination;
-    }>('/peers/alumni', { params: { page, limit: 50 } });
+    const { data } = await apiClient.get<AlumniResponse>('/peers/alumni', { params: { page, limit: 50 } });
     setRoleTitle(data.community.roleTitle);
     setItems((current) => append ? [...current, ...data.items] : data.items);
     setPagination(data.pagination);
@@ -25,11 +21,22 @@ export default function AlumniPage() {
 
   useEffect(() => {
     let active = true;
-    loadAlumni()
-      .catch(() => active && setError('Could not load role Alumni.'))
-      .finally(() => active && setIsLoading(false));
+    void apiClient.get<AlumniResponse>('/peers/alumni', { params: { page: 1, limit: 50 } })
+      .then(({ data }) => {
+        if (!active) return;
+        setRoleTitle(data.community.roleTitle);
+        setItems(data.items);
+        setPagination(data.pagination);
+        setError(null);
+      })
+      .catch(() => {
+        if (active) setError('Could not load role Alumni.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
     return () => { active = false; };
-  }, [loadAlumni]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

@@ -4,38 +4,8 @@ import { getAccessToken, decodeToken } from '../utils/auth';
 import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../utils/auth';
 import { subscribeToProgressUpdates } from '../utils/progressSync';
-
-interface TechResource {
-  title: string;
-  url: string;
-  type: 'VIDEO' | 'ARTICLE' | 'DOCUMENTATION';
-}
-
-interface Technology {
-  order: number;
-  name: string;
-  icon: string;
-  resources: TechResource[];
-  status?: 'LOCKED' | 'ACTIVE' | 'COMPLETED';
-}
-
-interface RoleTeaser {
-  id: string;
-  title: string;
-  description: string;
-  imageUrl?: string;
-  techStack?: string[];
-  availability?: boolean;
-}
-
-interface VideoCardProps {
-  title: string;
-  technologyName: string;
-  videoUrl: string | null;
-  isLocked: boolean;
-  isActive: boolean;
-  userTechRole?: string | null;
-}
+import type { LearningTechnology, VideoCardProps } from '../types/learningPath';
+import type { RoleTeaser } from '../types/roleTypes';
 
 const getYouTubeEmbedUrl = (url: string | null): string | null => {
   if (!url) return null;
@@ -130,24 +100,24 @@ export default function Home() {
   }, []);
 
   const [availablePaths, setAvailablePaths] = useState<RoleTeaser[]>([]);
-  const [isLoadingPaths, setIsLoadingPaths] = useState(false);
+  const [isLoadingPaths, setIsLoadingPaths] = useState(userState === 'NEW_USER');
   const [pathError, setPathError] = useState<string | null>(null);
 
-  const [technologies, setTechnologies] = useState<Technology[]>([]);
-  const [isLoadingPath, setIsLoadingPath] = useState(false);
+  const [technologies, setTechnologies] = useState<LearningTechnology[]>([]);
+  const [isLoadingPath, setIsLoadingPath] = useState(
+    userState !== 'NEW_USER' && userState !== undefined && userState !== null,
+  );
   const [pathProgressError, setPathProgressError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchPaths = async () => {
       if (userState !== 'NEW_USER') return;
 
-      setIsLoadingPaths(true); 
-      setPathError(null);
-
       try {
         const response = await apiClient.get('/roles');
         const paths: RoleTeaser[] = response.data;
         setAvailablePaths(paths);
+        setPathError(null);
       } catch (err: unknown) {
         if (err && typeof err === 'object' && 'response' in err) {
           const axiosError = err as { response?: { data?: { message?: string } } };
@@ -163,52 +133,71 @@ export default function Home() {
     fetchPaths();
   }, [userState]);
 
-  const fetchPath = useCallback(async () => {
+  const requestPath = useCallback(async () => {
     if (userState === 'NEW_USER' || userState === undefined || userState === null) return;
 
-    setIsLoadingPath(true);
-    setPathProgressError(null);
-
-    try {
-      const response = await apiClient.get('/users/me/path', {
-        params: { progressVersion: Date.now() },
-      });
-      const pathData = response.data;
-      const techs = (pathData.technologiesJson as Technology[]) || [];
-      setTechnologies(techs);
-    } catch (err: unknown) {
-      if (err && typeof err === 'object' && 'response' in err) {
-        const axiosError = err as { response?: { data?: { message?: string } } };
-        setPathProgressError(axiosError.response?.data?.message || 'Failed to load learning path.');
-      } else {
-        setPathProgressError('Failed to load learning path.');
-      }
-    } finally {
-      setIsLoadingPath(false);
-    }
+    const response = await apiClient.get('/users/me/path', {
+      params: { progressVersion: Date.now() },
+    });
+    return (response.data.technologiesJson as LearningTechnology[]) || [];
   }, [userState]);
 
-  useEffect(() => {
-    void fetchPath();
+  const getPathRequestError = useCallback((err: unknown) => {
+      if (err && typeof err === 'object' && 'response' in err) {
+        const axiosError = err as { response?: { data?: { message?: string } } };
+        return axiosError.response?.data?.message || 'Failed to load learning path.';
+      }
+      return 'Failed to load learning path.';
+  }, []);
 
-    const unsubscribe = subscribeToProgressUpdates(() => { void fetchPath(); });
+  useEffect(() => {
+    let active = true;
+    void requestPath()
+      .then((techs) => {
+        if (!active || !techs) return;
+        setTechnologies(techs);
+        setPathProgressError(null);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setPathProgressError(getPathRequestError(requestError));
+      })
+      .finally(() => {
+        if (active) setIsLoadingPath(false);
+      });
+
+    const refreshPath = () => {
+      setIsLoadingPath(true);
+      setPathProgressError(null);
+      void requestPath()
+        .then((techs) => {
+          if (active && techs) setTechnologies(techs);
+        })
+        .catch((requestError: unknown) => {
+          if (active) setPathProgressError(getPathRequestError(requestError));
+        })
+        .finally(() => {
+          if (active) setIsLoadingPath(false);
+        });
+    };
+    const unsubscribe = subscribeToProgressUpdates(refreshPath);
     const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') void fetchPath();
+      if (document.visibilityState === 'visible') refreshPath();
     };
 
-    window.addEventListener('focus', fetchPath);
+    window.addEventListener('focus', refreshPath);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
+      active = false;
       unsubscribe();
-      window.removeEventListener('focus', fetchPath);
+      window.removeEventListener('focus', refreshPath);
       document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
-  }, [fetchPath]);
+  }, [getPathRequestError, requestPath]);
 
   const activeTech = technologies.find(t => t.status === 'ACTIVE');
   const nextLockedTech = technologies.find(t => t.status === 'LOCKED');
 
-  const videoCards = [activeTech, nextLockedTech].filter((tech): tech is Technology => Boolean(tech));
+  const videoCards = [activeTech, nextLockedTech].filter((tech): tech is LearningTechnology => Boolean(tech));
 
   return (
     <div className="bg-background text-on-surface font-body pt-14 pb-20 md:pb-0 antialiased min-h-screen">

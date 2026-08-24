@@ -3,33 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import apiClient, { setAccessToken } from '../utils/auth';
 import { AxiosError, isAxiosError } from 'axios';
-
-// Define a type for the data coming from the /api/admin/paths endpoint
-interface PathData {
-  id: string;
-  title: string;
-  description: string;
-  complexity: string;
-  salary: string;
-  employers: string[];
-  roleId: string;
-  technologiesJson: Array<{ name: string }>;
-  // You can add other properties from the 'path' model if needed
-}
-
-interface RoleStack {
-  id: string;
-  title: string;
-  description: string;
-  salary: string;
-  complexity: string;
-  employers: string[];
-  availability: boolean;
-  techStack: string;
-}
+import type { RoleStack, RoleStackCardProps, RoleTargetPath } from '../types/roleTarget';
 
 // Local RoleCard Component
-const RoleCard: React.FC<{ role: RoleStack, onSelect: (pathId: string) => void, isLoading: boolean }> = ({ role, onSelect, isLoading }) => {
+const RoleCard: React.FC<RoleStackCardProps> = ({ role, onSelect, isLoading }) => {
   // const [isExpanded, setIsExpanded] = useState(false);
 
   // const toggleExpanded = () => {
@@ -105,7 +82,7 @@ const FullStackRolesPage: React.FC = () => {
         const response = await apiClient.get('/paths');
         // Assuming the backend returns an array of paths that match the RoleStack structure
         // You might need to map the response data to fit the RoleStack interface
-        setRoleStacks(response.data.map((path: PathData) => ({
+        setRoleStacks(response.data.map((path: RoleTargetPath) => ({
           ...path,
           techStack: Array.isArray(path.technologiesJson) ? path.technologiesJson.map((technology) => technology.name).join(', ') : '',
           availability: true,

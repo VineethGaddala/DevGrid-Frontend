@@ -1,12 +1,4 @@
-interface CourseCardProps {
-  title: string;
-  category: string;
-  imageUrl: string;
-  imageAlt: string;
-  progress: number;
-  totalModules: number;
-  categoryColorClass: string;
-}
+import type { CourseCardProps } from '../types/course';
 
 export default function CourseCard({
   title,

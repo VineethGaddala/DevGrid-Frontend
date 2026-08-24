@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import {  Link, useNavigate } from "react-router-dom";
 import apiClient from "../utils/auth";
 import { AxiosError } from "axios";
-import { type authResponse } from "../types/authTypes";
+import type { AuthResponse } from "../types/authTypes";
 import { setAccessToken } from "../utils/auth";
 
 const LoginPage: React.FC = () => {
@@ -25,7 +25,7 @@ const LoginPage: React.FC = () => {
     setIsLoading(true);
 
     try { 
-      const { data } = await apiClient.post<authResponse>("/auth/login", {
+      const { data } = await apiClient.post<AuthResponse>("/auth/login", {
         email,
         password,
         isAdminLogin, // Send the admin login flag to the backend

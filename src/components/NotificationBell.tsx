@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import apiClient, { getAccessToken } from '../utils/auth';
+import type { UnreadNotificationCountResponse } from '../types/push';
 
 export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -10,7 +11,7 @@ export default function NotificationBell() {
     let active = true;
     const load = async () => {
       try {
-        const { data } = await apiClient.get<{ unreadCount: number }>('/notifications?limit=1');
+        const { data } = await apiClient.get<UnreadNotificationCountResponse>('/notifications?limit=1');
         if (active) setUnreadCount(data.unreadCount);
       } catch {
         if (active) setUnreadCount(0);
@@ -41,4 +42,3 @@ export default function NotificationBell() {
     </Link>
   );
 }
-

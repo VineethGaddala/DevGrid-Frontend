@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import apiClient from '../utils/auth';
-import type { DevGridNotification, NotificationPreferences } from '../types/peer';
+import type { DevGridNotification, NotificationPreferences, NotificationsResponse } from '../types/peer';
 import {
   disablePushNotifications,
   enablePushNotifications,
@@ -29,20 +29,24 @@ export default function NotificationsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const load = async () => {
-    const { data } = await apiClient.get<{
-      items: DevGridNotification[];
-      preferences: NotificationPreferences;
-    }>('/notifications');
-    setItems(data.items);
-    setPreferences(data.preferences);
-  };
-
   useEffect(() => {
     let active = true;
-    Promise.all([load(), getPushEnabled().then(setPushEnabled)])
-      .catch(() => active && setMessage('Could not load notification settings.'))
-      .finally(() => active && setIsLoading(false));
+    void Promise.all([
+      apiClient.get<NotificationsResponse>('/notifications'),
+      getPushEnabled(),
+    ])
+      .then(([response, enabled]) => {
+        if (!active) return;
+        setItems(response.data.items);
+        setPreferences(response.data.preferences);
+        setPushEnabled(enabled);
+      })
+      .catch(() => {
+        if (active) setMessage('Could not load notification settings.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
     return () => { active = false; };
   }, []);
 

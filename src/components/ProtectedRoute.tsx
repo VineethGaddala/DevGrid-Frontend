@@ -1,12 +1,9 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { getAccessToken } from '../utils/auth';
+import type { RouteGuardProps } from '../types/authTypes';
 
-interface ProtectedRouteProps {
-  children: React.ReactElement;
-}
-
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
+const ProtectedRoute: React.FC<RouteGuardProps> = ({ children }) => {
   const token = getAccessToken();
 
   if (!token ) {

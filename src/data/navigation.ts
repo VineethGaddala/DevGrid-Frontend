@@ -1,8 +1,4 @@
-export interface NavItem {
-  label: string;
-  href: string;
-  icon: string;
-}
+import type { NavItem } from '../types/navigation';
 
 export const navItems: NavItem[] = [
   {

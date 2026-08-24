@@ -2,10 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import apiClient, { getAccessToken } from '../utils/auth';
-import type { CheerTemplate, Pagination, PeerFeedItem, PeerStanding, PeerSummary } from '../types/peer';
+import type {
+  CheerTemplate,
+  EncouragementOption,
+  LeaderboardResponse,
+  Pagination,
+  PeerFeedItem,
+  PeerFeedResponse,
+  PeerStanding,
+  PeerSummary,
+} from '../types/peer';
 import { disablePushNotifications, enablePushNotifications, getPushEnabled, pushNotificationsSupported } from '../utils/pushNotifications';
 
-const encouragements: Array<{ value: CheerTemplate; label: string; icon: string }> = [
+const encouragements: EncouragementOption[] = [
   { value: 'NICE_PROGRESS', label: 'Nice progress', icon: 'thumb_up' },
   { value: 'KEEP_GOING', label: 'Keep going', icon: 'trending_up' },
   { value: 'STRONG_FINISH', label: 'Strong finish', icon: 'workspace_premium' },
@@ -41,17 +50,13 @@ export default function PeersPage() {
   }, []);
 
   const loadLeaderboard = useCallback(async (page = 1, append = false) => {
-    const { data } = await apiClient.get<{
-      items: PeerStanding[];
-      pagination: Pagination;
-      myStanding: PeerStanding | null;
-    }>('/peers/leaderboard', { params: { page, limit: 50 } });
+    const { data } = await apiClient.get<LeaderboardResponse>('/peers/leaderboard', { params: { page, limit: 50 } });
     setLeaderboard((current) => append ? [...current, ...data.items] : data.items);
     setLeaderboardPagination(data.pagination);
   }, []);
 
   const loadFeed = useCallback(async (reset: boolean, cursor?: string | null) => {
-    const { data } = await apiClient.get<{ items: PeerFeedItem[]; nextCursor: string | null }>(
+    const { data } = await apiClient.get<PeerFeedResponse>(
       '/peers/feed',
       { params: { limit: 20, ...(cursor ? { cursor } : {}) } },
     );
@@ -59,13 +64,28 @@ export default function PeersPage() {
     setNextCursor(data.nextCursor);
   }, []);
 
-  const refreshPage = useCallback(async () => {
-    await Promise.all([loadSummary(), loadLeaderboard(), loadFeed(true)]);
-  }, [loadFeed, loadLeaderboard, loadSummary]);
-
   useEffect(() => {
     let active = true;
-    refreshPage()
+    void Promise.all([
+      apiClient.get<PeerSummary>('/peers/me'),
+      apiClient.get<LeaderboardResponse>('/peers/leaderboard', {
+        params: { page: 1, limit: 50 },
+      }),
+      apiClient.get<PeerFeedResponse>('/peers/feed', {
+        params: { limit: 20 },
+      }),
+      getPushEnabled(),
+    ])
+      .then(([summaryResponse, leaderboardResponse, feedResponse, enabled]) => {
+        if (!active) return;
+        setSummary(summaryResponse.data);
+        setLeaderboard(leaderboardResponse.data.items);
+        setLeaderboardPagination(leaderboardResponse.data.pagination);
+        setFeed(feedResponse.data.items);
+        setNextCursor(feedResponse.data.nextCursor);
+        setPushEnabled(enabled);
+        setError(null);
+      })
       .catch((requestError: unknown) => {
         if (!active) return;
         const message = typeof requestError === 'object' && requestError && 'response' in requestError
@@ -73,10 +93,11 @@ export default function PeersPage() {
           : null;
         setError(message || 'Could not load your peer community.');
       })
-      .finally(() => active && setIsLoading(false));
-    void getPushEnabled().then((enabled) => active && setPushEnabled(enabled));
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
     return () => { active = false; };
-  }, [refreshPage]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

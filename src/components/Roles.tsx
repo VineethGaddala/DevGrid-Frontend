@@ -1,23 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import './style.css';
-
-// --- Types & Interfaces ---
-interface Role {
-  id: string;
-  title: string;
-  description: string;
-  imageUrl: string;
-  imageAlt: string;
-  techStack: string[];
-}
-
-interface NavItem {
-  label: string;
-  href: string;
-  icon: string;
-  active?: boolean;
-}
+import type { NavItem } from '../types/navigation';
+import type { ShowcaseRole, ShowcaseRoleCardProps } from '../types/roleTypes';
 
 // --- Data Constants ---
 const NAV_ITEMS: NavItem[] = [
@@ -28,7 +13,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Profile', href: '#', icon: 'person' },
 ];
 
-const ROLES_DATA: Role[] = [
+const ROLES_DATA: ShowcaseRole[] = [
   {
     id: 'full-stack-developer',
     title: 'Full Stack Developer',
@@ -113,7 +98,7 @@ const HeaderNav: React.FC = () => {
 };
 
 // 2. Individual Role Card
-const RoleCard: React.FC<{ role: Role }> = ({ role }) => {
+const RoleCard: React.FC<ShowcaseRoleCardProps> = ({ role }) => {
   return (
     <article className="bg-surface-container-lowest rounded-xl shadow-sm border border-surface-variant flex flex-col md:flex-row overflow-hidden hover:shadow-md transition-shadow duration-200">
       <div className="w-full md:w-1/3 lg:w-1/4 h-48 md:h-auto bg-surface-container flex-shrink-0">

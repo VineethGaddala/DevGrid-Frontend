@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 // import NameLogo from '../assets/DevGrid name & tagline svg.svg'
 import apiClient from '../utils/auth';
 import { AxiosError } from 'axios';
-import { type authResponse } from '../types/authTypes'
+import type { AuthInputFieldProps, AuthResponse } from '../types/authTypes';
 import { setAccessToken } from '../utils/auth';
 
 
@@ -27,12 +27,7 @@ import { setAccessToken } from '../utils/auth';
 
 // --- Input Field Components ---
 
-interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label: string;
-  icon: string;
-}
-
-const InputField: React.FC<InputFieldProps> = ({ label, icon, id, ...props }) => {
+const InputField: React.FC<AuthInputFieldProps> = ({ label, icon, id, ...props }) => {
   return (
     <div className="space-y-2">
       <label className="block font-label-caps text-label-caps text-on-surface-variant uppercase tracking-wider" htmlFor={id}>
@@ -53,12 +48,7 @@ const InputField: React.FC<InputFieldProps> = ({ label, icon, id, ...props }) =>
   );
 };
 
-interface PasswordInputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label: string;
-  icon: string;
-}
-
-const PasswordInputField: React.FC<PasswordInputFieldProps> = ({ label, icon, id, ...props }) => {
+const PasswordInputField: React.FC<AuthInputFieldProps> = ({ label, icon, id, ...props }) => {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
   const togglePasswordVisibility = () => {
@@ -185,7 +175,7 @@ const SignUpForm: React.FC = () => {
     setIsLoading(true);
     try {
       
-      const { data } = await apiClient.post<authResponse>('/auth/signup', {
+      const { data } = await apiClient.post<AuthResponse>('/auth/signup', {
         fullName,
         email,
         password,

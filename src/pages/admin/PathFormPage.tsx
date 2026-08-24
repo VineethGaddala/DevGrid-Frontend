@@ -3,24 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import apiClient from '../../utils/auth';
 import { isAxiosError } from 'axios';
 import Header from '../../components/Header';
-
-interface Role {
-  id: string;
-  title: string;
-}
-
-interface Resource {
-  title: string;
-  url: string;
-  type: "ARTICLE" | "VIDEO" | "DOCUMENTATION";
-}
-
-interface Technology {
-  order: number;
-  name: string;
-  icon: string;
-  resources: Resource[];
-}
+import type { AdminPath, AdminRoleOption } from '../../types/admin';
+import type { LearningResource, LearningTechnology } from '../../types/learningPath';
 
 const PathFormPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -33,16 +17,16 @@ const PathFormPage: React.FC = () => {
   const [salary, setSalary] = useState('');
   const [employers, setEmployers] = useState(''); // Comma-separated string
   const [roleId, setRoleId] = useState('');
-  const [technologies, setTechnologies] = useState<Technology[]>([]);
+  const [technologies, setTechnologies] = useState<LearningTechnology[]>([]);
 
-  const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
+  const [availableRoles, setAvailableRoles] = useState<AdminRoleOption[]>([]);
   const [isLoading, setIsLoading] = useState(isEditing);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchDependencies = async () => {
       try {
-        const rolesResponse = await apiClient.get<Role[]>('/admin/roles');
+        const rolesResponse = await apiClient.get<AdminRoleOption[]>('/admin/roles');
         setAvailableRoles(rolesResponse.data);
       } catch (err) {
         setError('Failed to fetch roles for dropdown.');
@@ -53,7 +37,7 @@ const PathFormPage: React.FC = () => {
     fetchDependencies();
 
     if (isEditing && id) {
-      apiClient.get(`/admin/paths/${id}`)
+      apiClient.get<AdminPath>(`/admin/paths/${id}`)
         .then(response => {
           const { title, description, complexity, salary, employers, roleId, technologiesJson } = response.data;
           setTitle(title);
@@ -105,10 +89,10 @@ const PathFormPage: React.FC = () => {
 
   // --- Technology and Resource Handlers ---
 
-  const handleTechChange = <K extends keyof Technology>(
+  const handleTechChange = <K extends keyof LearningTechnology>(
     techIndex: number,
     field: K,
-    value: Technology[K]
+    value: LearningTechnology[K]
   ) => {
     const newTechs = [...technologies];
     newTechs[techIndex][field] = value;
@@ -123,11 +107,11 @@ const PathFormPage: React.FC = () => {
     setTechnologies(technologies.filter((_, i) => i !== techIndex));
   };
 
-  const handleResourceChange = <K extends keyof Resource>(
+  const handleResourceChange = <K extends keyof LearningResource>(
     techIndex: number,
     resIndex: number,
     field: K,
-    value: Resource[K]
+    value: LearningResource[K]
   ) => {
     const newTechs = [...technologies];
     newTechs[techIndex].resources[resIndex][field] = value;
@@ -238,7 +222,7 @@ const PathFormPage: React.FC = () => {
                         />
                         <select
                           value={res.type}
-                          onChange={(e) => handleResourceChange(techIndex, resIndex, 'type', e.target.value as Resource['type'])}
+                          onChange={(e) => handleResourceChange(techIndex, resIndex, 'type', e.target.value as LearningResource['type'])}
                           className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm"
                         >
                           <option value="ARTICLE">Article</option>

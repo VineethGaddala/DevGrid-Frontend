@@ -1,15 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-
-interface ChatMessage {
-  id: string;
-  sender: 'user' | 'ai';
-  text: string;
-}
-
-interface MockResponse {
-  keywords: string[];
-  answer: string;
-}
+import type { ChatMessage, MockResponse } from '../types/ai';
 
 const MOCK_RESPONSES: MockResponse[] = [
   {

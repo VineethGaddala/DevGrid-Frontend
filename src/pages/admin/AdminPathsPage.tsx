@@ -2,41 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import apiClient from '../../utils/auth';
 import Header from '../../components/Header';
-
-interface Resources{
-    title: string;
-    url: string;
-    type: "ARTICLE" | "VIDEO" ;
-}
-
-interface TechnologiesJSON {
-    order: number;
-    name: string;
-    icon: string;
-    resources: Resources[];
-}
-
-interface Path {
-  id: string;
-  title: string;
-  description: string;
-  complexity: string;
-  salary: string;
-  employers: string[];
-  roleId: string;
-  role?: { title: string }; // Include role title for display
-  technologiesJson: TechnologiesJSON[]; // Will be a JSON object
-}
+import type { AdminPath } from '../../types/admin';
 
 const AdminPathsPage: React.FC = () => {
-  const [paths, setPaths] = useState<Path[]>([]);
+  const [paths, setPaths] = useState<AdminPath[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchPaths = async () => {
       try {
-        const response = await apiClient.get<Path[]>('/admin/paths');
+        const response = await apiClient.get<AdminPath[]>('/admin/paths');
         setPaths(response.data);
       } catch (err) {
         setError('Failed to fetch paths.');

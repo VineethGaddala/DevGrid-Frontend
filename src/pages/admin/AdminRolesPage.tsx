@@ -2,22 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import apiClient from '../../utils/auth';
 import Header from '../../components/Header';
-
-interface Role {
-  id: string;
-  title: string;
-  description: string;
-}
+import type { AdminRoleSummary } from '../../types/admin';
 
 const AdminRolesPage: React.FC = () => {
-  const [roles, setRoles] = useState<Role[]>([]);
+  const [roles, setRoles] = useState<AdminRoleSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchRoles = async () => {
       try {
-        const response = await apiClient.get<Role[]>('/admin/roles');
+        const response = await apiClient.get<AdminRoleSummary[]>('/admin/roles');
         setRoles(response.data);
       } catch (err) {
         setError('Failed to fetch roles.');

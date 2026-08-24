@@ -2,12 +2,9 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useMemo } from 'react';
 import { getAccessToken, decodeToken } from '../utils/auth';
+import type { RouteGuardProps } from '../types/authTypes';
 
-interface AdminRouteProps {
-  children: React.ReactElement;
-}
-
-const AdminRoute: React.FC<AdminRouteProps> = ({ children }) => {
+const AdminRoute: React.FC<RouteGuardProps> = ({ children }) => {
   const location = useLocation();
   const user = useMemo(() => {
     const token = getAccessToken();
