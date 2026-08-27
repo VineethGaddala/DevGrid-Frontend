@@ -1,75 +1,82 @@
-# React + TypeScript + Vite
+# DevGrid Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The DevGrid frontend is a React 19 and TypeScript single-page application built with Vite. It provides learner onboarding, learning-path progress, protected assessments, peer-community features, notifications, and the administrator content workspace.
 
-Currently, two official plugins are available:
+## Prerequisites
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js and npm
+- The DevGrid backend running on `http://localhost:5000`
 
-## React Compiler
+The frontend calls `/api/*`. Vite proxies these requests to the backend in development and removes the `/api` prefix, so `/api/auth/login` becomes the backend route `/auth/login`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Start development
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Vite prints the local application URL, normally `http://localhost:5173`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+For features that use background work, run the backend API and worker in separate terminals:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+cd ../Backend
+npm run dev
 ```
+
+```powershell
+cd ../Backend
+npm run worker
+```
+
+## Scripts
+
+- `npm run dev` - start the Vite development server with hot-module replacement.
+- `npm run build` - type-check the app and create a production build in `dist/`.
+- `npm run lint` - run ESLint.
+- `npm run preview` - serve the generated production build locally.
+
+## Application areas
+
+- Authentication: sign up, sign in, refresh-token handling, and protected routes.
+- Career paths: browse roles, choose a path, view ordered learning nodes, and open resources.
+- Assessments: complete fullscreen protected EASY, MEDIUM, and ADVANCED stages for published video-resource assessments.
+- Community: role-wide peer leaderboard, activity feed, cheers, and alumni view.
+- Notifications: in-app inbox, quiet hours, cheer and milestone preferences, and optional browser push.
+- Profile: personal, learning, and community summaries.
+- Administration: role and path CMS pages plus transcript upload, AI question-bank review, and assessment publishing.
+
+## Routes
+
+Public routes are `/`, `/signup`, and `/login`.
+
+Authenticated learner routes include `/home`, `/roles`, `/roleTarget`, `/path`, `/resources/:role/:nodeId`, `/assessments/:nodeId/:resourceId`, `/peers`, `/peers/alumni`, `/notifications`, and `/profile`.
+
+Administrator routes are nested under `/admin`, including role management, path management, and `/admin/paths/:pathId/assessments` for the assessment workspace.
+
+## Authentication and API client
+
+`src/utils/auth.ts` stores the access token in `localStorage`, attaches it as a Bearer token, and retries one failed request after a single shared refresh operation. The backend refresh token remains in an httpOnly cookie, so requests use `withCredentials: true`.
+
+## Browser push
+
+When a user enables browser notifications, `src/utils/pushNotifications.ts` obtains the backend VAPID public key, registers `public/sw.js`, creates a Push API subscription, and sends it to the backend. Browser push requires a configured backend VAPID key pair and a browser that supports service workers, PushManager, and notifications.
+
+## Project structure
+
+```text
+src/
+|- components/     Shared layout, navigation, notification bell, and route guards
+|- pages/          Learner, community, assessment, profile, and admin page components
+|- types/          TypeScript contracts for API data and UI state
+|- utils/          Axios auth client, Web Push helper, and progress synchronization
+|- styles/         Global Tailwind CSS and design tokens
+`- main.tsx        React Router configuration and application bootstrap
+```
+
+## Notes
+
+- The in-app `AI_Assistant` component is a local keyword-based helper. It does not make an AI API request.
+- Weekly digests are not part of the application. Notifications cover cheers and learning milestones only.
+- For the complete cross-project architecture, backend API reference, database model, worker behavior, and assessment-generation workflow, see [`../DevGrid_merged_documentation.md`].
