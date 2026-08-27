@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { navItems } from '../data/navigation';
 import DevGridLogo from '../assets/DevGrid Design svg .svg'
-import DevGridName from '../assets/DevGrid name logo.svg'
+import DevGridName from '../assets/devgrid_name2_bg_null.svg'
 import { getAccessToken, decodeToken } from '../utils/auth';
 import { useMemo } from 'react';
 import NotificationBell from './NotificationBell';
