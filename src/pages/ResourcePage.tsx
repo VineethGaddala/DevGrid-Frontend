@@ -1,157 +1,142 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import Header from '../components/Header';
-import AI_Assistant from '../components/AI_Assistant';
-import apiClient, { decodeToken, getAccessToken } from '../utils/auth';
+import { useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
-import { notifyProgressUpdated } from '../utils/progressSync';
-import type { LearningTechnology, ProgressUpdateResponse } from '../types/learningPath';
+import { useNavigate, useParams } from 'react-router-dom';
+import AI_Assistant from '../components/AI_Assistant';
+import Header from '../components/Header';
+import type { AssessmentStatus } from '../types/assessment';
+import type { LearningNode, LearningResource } from '../types/learningPath';
+import apiClient from '../utils/auth';
 
 const getYouTubeEmbedUrl = (url: string | null): string | null => {
-    if (!url) return null;
-
-    let videoId: string | null = null;
-    try {
-        const urlObj = new URL(url);
-        if (urlObj.hostname === 'youtu.be') {
-            videoId = urlObj.pathname.slice(1);
-        } else if (urlObj.hostname.includes('youtube.com')) {
-            videoId = urlObj.searchParams.get('v');
-        }
-    } catch (e) {
-        // If it's not a full URL, it might just be the video ID.
-        // This is a simple check; more robust parsing might be needed if formats vary. test
-        if (url.length === 11 && !url.includes('/')) videoId = url;
-        console.log(e);
-    }
-
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const videoId = parsed.hostname === 'youtu.be'
+      ? parsed.pathname.slice(1)
+      : parsed.hostname.includes('youtube.com') ? parsed.searchParams.get('v') : null;
     return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+  } catch {
+    return url.length === 11 && !url.includes('/') ? `https://www.youtube.com/embed/${url}` : null;
+  }
 };
 
-const ResourcePage: React.FC = () => {
-    const { role, technology: topic } = useParams<{ role: string; technology: string }>();
-    const [videoUrl, setVideoUrl] = useState<string | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [activeTechName, setActiveTechName] = useState<string | null>(null);
-    const navigate = useNavigate();
-    
-    const user = useMemo(() => {
-        const token = getAccessToken();
-        return decodeToken(token);
-    }, []); // Decode token only on initial render
+export default function ResourcePage() {
+  const { nodeId = '' } = useParams<{ nodeId: string }>();
+  const navigate = useNavigate();
+  const [node, setNode] = useState<LearningNode | null>(null);
+  const [primaryVideo, setPrimaryVideo] = useState<LearningResource | null>(null);
+  const [assessment, setAssessment] = useState<AssessmentStatus | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        if (role && topic) {
-            console.log(decodeURIComponent(role).replace(/-/g, ' '), decodeURIComponent(topic).replace(/-/g, ' '))
-            apiClient.get(`/paths/title/${user?.techRole}`)
-                .then(response => {
-                    // The backend returns the raw Path model, so technologies live under
-                    // technologiesJson.technologies (an object wrapper), not directly on technologiesJson.
-                    const technologies: LearningTechnology[] = response.data?.technologiesJson ?? [];
-                    const decodedTopic = decodeURIComponent(topic).replace(/-/g, ' ');
-                    const techData = technologies.find(t => t.name.toLowerCase() === decodedTopic.toLowerCase());
-
-                    // Store the canonical technology name so progress updates match the backend.
-                    setActiveTechName(techData?.name ?? null);
-
-                    const primaryVideo = techData?.resources?.find((resource) => resource.type === 'VIDEO' && resource.title === 'primary');
-                    const embedUrl = getYouTubeEmbedUrl(primaryVideo?.url || null);
-                    setVideoUrl(embedUrl);
-                })
-                .catch(err => setError(isAxiosError(err) ? err.message : 'Failed to load resource.'))
-                .finally(() => setIsLoading(false));
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const { data } = await apiClient.get('/users/me/path');
+        const nodes = (data.technologiesJson ?? []) as LearningNode[];
+        const currentNode = nodes.find((candidate) => candidate.id === nodeId);
+        if (!currentNode) throw new Error('Learning node not found in your active path.');
+        if (currentNode.status === 'LOCKED') throw new Error('Complete the active node before opening this resource.');
+        const video = currentNode.resources.find((resource) => resource.type === 'VIDEO' && resource.isPrimary) ?? null;
+        if (!active) return;
+        setNode(currentNode);
+        setPrimaryVideo(video);
+        if (video) {
+          const statusResponse = await apiClient.get<AssessmentStatus>(`/assessments/nodes/${currentNode.id}/resources/${video.id}`);
+          if (active) setAssessment(statusResponse.data);
         }
-    }, [role, topic, user?.techRole]);
-
-    const handleNextClick = async () => {
-        // Use the canonical technology name (from the master path) so it matches
-        // the stored UserTechnologyProgress.technologyName on the backend.
-        const technologyName = activeTechName ?? decodeURIComponent(topic ?? '').replace(/-/g, ' ');
-        if (!technologyName) return;
-
-        try {
-            const { data } = await apiClient.post<ProgressUpdateResponse>('/users/progress', { technologyName });
-            if (data.updated) {
-                notifyProgressUpdated(
-                    data.completedTechnology ?? technologyName,
-                    data.nextTechnology ?? null,
-                );
-            }
-            navigate('/path');
-        } catch (err) {
-            const message = isAxiosError(err) ? err.message : 'Could not update progress.';
-            setError(message);
-        }
+      } catch (requestError) {
+        if (!active) return;
+        setError(isAxiosError(requestError)
+          ? requestError.response?.data?.message ?? 'Could not load this learning resource.'
+          : requestError instanceof Error ? requestError.message : 'Could not load this learning resource.');
+      } finally {
+        if (active) setIsLoading(false);
+      }
     };
+    void load();
+    return () => { active = false; };
+  }, [nodeId]);
 
-    const handlePreviosClick = async()=>{
-        navigate('/path');
+  const embedUrl = getYouTubeEmbedUrl(primaryVideo?.url ?? null);
+  const openAssessment = () => {
+    if (assessment?.assessmentId && primaryVideo) {
+      navigate(`/assessments/${nodeId}/${primaryVideo.id}`, { state: { assessmentId: assessment.assessmentId, nodeTitle: node?.title } });
     }
+  };
 
-    // Capitalize the topic for display, e.g., "html-basics" -> "HTML Basics"
-    const pageTitle = topic
-        ? topic.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
-        : 'Resource';
-
-    return (
-        <div className="bg-background text-on-background min-h-screen flex flex-col font-body">
-            <Header />
-
-            <main className="flex-1   w-full px-gutter-mobile md:px-gutter-desktop py-8 pb-32 md:pb-8">
-                <div className="flex justify-between items-center mb-6 mt-8">
-                    <h1 className="font-headline-h2 text-headline-h2 text-heading-gray">{pageTitle.toUpperCase()}</h1>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-                {/* Video & Controls Section */}
-                <section className="flex flex-col gap-6 transition-all duration-300 md:col-span-9"> 
-                    <div>
-                        {isLoading ? (
-                            <div className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm flex items-center justify-center">
-                                <p>Loading video...</p>
-                            </div>
-                        ) : error ? (
-                            <div className="w-full aspect-video bg-error-container text-on-error-container rounded-card border border-error shadow-sm flex items-center justify-center">
-                                <p>{error}</p>
-                            </div>
-                        ) : videoUrl ? (
-                            <iframe
-                            className="w-full h-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm flex items-center justify-center relative overflow-hidden group cursor-pointer"
-                            width="560" 
-                            height="315" 
-                            src={videoUrl}
-                            title="YouTube video player" 
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share">
-                            </iframe>
-                        ) : (
-                            <div className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm flex items-center justify-center">
-                                <p>No primary video found for this topic.</p>
-                            </div>
-                        )}
-                    </div>
-                    <div className="flex justify-between items-center mt-2">
-                        <button 
-                        
-                        onClick={handlePreviosClick}
-                        className="px-6 py-2 rounded-input border border-primary text-primary font-body-sm font-semibold hover:bg-primary/10 transition-colors active:scale-95 duration-150">
-                            Previous
-                        </button>
-                        <button 
-                            onClick={handleNextClick}
-                            className="px-6 py-2 rounded-input bg-primary text-on-primary font-body-sm font-semibold hover:bg-primary-container transition-colors shadow-sm active:scale-95 duration-150"
-                        >
-                            Next
-                        </button>
-                    </div>
-                </section>
-
-                {/* AI Assistant Section */}
-                <AI_Assistant />
-                </div>
-            </main>
+  return (
+    <div className="bg-background text-on-background min-h-screen flex flex-col font-body">
+      <Header />
+      <main className="flex-1 w-full px-gutter-mobile md:px-gutter-desktop py-8 pb-32 md:pb-8">
+        <div className="mb-6 mt-8">
+          <h1 className="font-headline-h2 text-headline-h2 text-heading-gray">{node?.title ?? 'Learning resource'}</h1>
+          {node && <p className="text-on-surface-variant mt-2">{node.technologies.join(' · ')}</p>}
         </div>
-    );
-};
 
-export default ResourcePage;
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+          <section className="flex flex-col gap-6 md:col-span-9">
+            {isLoading ? (
+              <div className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant flex items-center justify-center">Loading video…</div>
+            ) : error ? (
+              <div className="p-4 bg-error-container text-on-error-container rounded-card border border-error">{error}</div>
+            ) : embedUrl ? (
+              <iframe
+                className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm"
+                src={embedUrl}
+                title={primaryVideo?.title ?? node?.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            ) : primaryVideo ? (
+              <video className="w-full aspect-video bg-black rounded-card border border-outline-variant shadow-sm" src={primaryVideo.url} controls />
+            ) : (
+              <div className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant flex items-center justify-center">
+                No primary video is configured for this node.
+              </div>
+            )}
+
+            {assessment && (
+              <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-semibold text-lg">Node assessment</h2>
+                    <p className="text-sm text-on-surface-variant">
+                      Easy 8/10 · Medium 7/10 · Advanced 7/10. Untimed, with unlimited retries.
+                    </p>
+                  </div>
+                  {assessment.mastered ? (
+                    <span className="text-primary font-semibold">Mastered</span>
+                  ) : assessment.available ? (
+                    <button onClick={openAssessment} className="px-5 py-2 rounded-input bg-primary text-on-primary font-semibold">
+                      {assessment.activeStageAttemptId
+                        ? `Resume ${assessment.resumeStage ?? 'Assessment'}`
+                        : assessment.completedStages?.length
+                          ? `Continue ${assessment.resumeStage ?? 'Assessment'}`
+                          : `Start ${assessment.resumeStage ?? 'Assessment'}`}
+                    </button>
+                  ) : (
+                    <span className="text-sm text-on-surface-variant">Assessment is not published yet.</span>
+                  )}
+                </div>
+                {!!assessment.completedStages?.length && (
+                  <p className="text-sm text-primary">Passed: {assessment.completedStages.join(', ')}</p>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-start">
+              <button onClick={() => navigate('/path')} className="px-6 py-2 rounded-input border border-primary text-primary font-semibold hover:bg-primary/10">
+                Back to path
+              </button>
+            </div>
+          </section>
+          <AI_Assistant />
+        </div>
+      </main>
+    </div>
+  );
+}

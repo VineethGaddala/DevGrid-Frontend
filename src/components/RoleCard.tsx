@@ -4,49 +4,36 @@ import { Link } from 'react-router-dom';
 
 export const RoleCard: React.FC<RoleCardProps> = ({ role }) => {
   return ( 
-    <article className="bg-surface-container-lowest rounded-xl shadow-sm border border-surface-variant flex flex-col md:flex-row overflow-hidden hover:shadow-md transition-shadow duration-200">
-      <div className="w-full md:w-1/3 lg:w-1/4 h-48 md:h-auto bg-surface-container flex-shrink-0">
+    <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-outline-variant bg-surface-container-lowest shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/35 hover:shadow-lg">
+      <div className="relative h-44 overflow-hidden bg-surface-container">
         <img
-          className="w-full h-full object-cover"
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           src={role.imageUrl}
           alt={role.title}
           loading="lazy"
         />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" />
+        <span className={`absolute left-4 top-4 rounded-full px-3 py-1 text-xs font-bold ${role.availability ? 'bg-white/95 text-primary' : 'bg-surface-container-high text-on-surface-variant'}`}>{role.availability ? 'Available path' : 'Coming soon'}</span>
       </div>
-      <div className="p-6 flex flex-col justify-between flex-grow">
+      <div className="flex flex-1 flex-col p-5">
         <div>
-          <h2 className="text-2xl font-semibold text-heading-gray mb-2">
-            {role.title}
-          </h2>
-          <p className="text-base text-body-gray mb-4">{role.description}</p>
-          <div className="mb-4">
-            <span className="text-xs font-semibold text-on-surface-variant block mb-2 uppercase tracking-wider">
-              Core Tech Stack
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {role.techStack.map((tech) => (
-                <span
-                  key={tech}
-                  className="px-3 py-1 bg-surface-container-low text-body-gray rounded-full text-sm border border-surface-variant"
-                >
-                  {tech}
-                </span>
-              ))}
+          <h2 className="text-xl font-semibold text-heading-gray">{role.title}</h2>
+          <p className="mt-2 text-sm leading-6 text-body-gray line-clamp-3">{role.description}</p>
+          <div className="mt-5">
+            <span className="text-xs font-bold uppercase tracking-[0.12em] text-on-surface-variant">Core skills</span>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {role.techStack.slice(0, 5).map((tech) => <span key={tech} className="rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary">{tech}</span>)}
+              {role.techStack.length > 5 && <span className="rounded-full bg-surface-container-low px-2.5 py-1 text-xs font-semibold text-on-surface-variant">+{role.techStack.length - 5}</span>}
             </div>
           </div>
         </div>
-        <div className="mt-4 md:mt-0 flex justify-end">
+        <div className="mt-6 border-t border-surface-variant pt-4">
           {role.availability == true ? ( // Check if availability is explicitly false
-            <Link className="bg-primary text-on-primary text-sm font-medium px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" to={"/roleTarget"} >
-              Know More
+            <Link className="flex items-center justify-between text-sm font-semibold text-primary" to={"/roleTarget"} >
+              Explore role <span className="material-symbols-outlined transition-transform group-hover:translate-x-1">arrow_forward</span>
             </Link>
           ) : (
-            <button
-              className="bg-surface-container-high text-on-surface-variant text-sm font-medium px-4 py-2 rounded-lg cursor-not-allowed opacity-70"
-              disabled
-            >
-              Coming soon...
-            </button>
+            <span className="text-sm font-semibold text-on-surface-variant">Path coming soon</span>
           )}
         </div>
       </div>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import Header from '../components/Header';
 import apiClient from '../utils/auth';
-import type { Achievement, ProfileResponse, StatCardProps } from '../types/profile';
+import type { Achievement, ProfileResponse,} from '../types/profile';
 
 const requestProfile = (signal?: AbortSignal) =>
   apiClient.get<ProfileResponse>('/users/me/profile', { signal }).then((response) => response.data);
@@ -13,20 +13,7 @@ const profileErrorMessage = (error: unknown) =>
     ? error.response?.data?.message || 'Could not load your profile.'
     : 'Could not load your profile.';
 
-function StatCard({ icon, label, value, helper }: StatCardProps) {
-  return (
-    <div className="rounded-card border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">{label}</p>
-          <p className="mt-2 text-2xl font-bold text-heading-gray">{value}</p>
-          <p className="mt-1 text-xs text-body-gray">{helper}</p>
-        </div>
-        <span className="material-symbols-outlined rounded-xl bg-primary/10 p-2.5 text-primary">{icon}</span>
-      </div>
-    </div>
-  );
-}
+
 
 function ProfileSkeleton() {
   return (
@@ -35,8 +22,8 @@ function ProfileSkeleton() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[0, 1, 2, 3].map((item) => <div key={item} className="h-32 rounded-card bg-surface-container-high" />)}
       </div>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="h-80 rounded-card bg-surface-container-high lg:col-span-2" />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]">
+        <div className="h-80 rounded-card bg-surface-container-high" />
         <div className="h-80 rounded-card bg-surface-container-high" />
       </div>
     </div>
@@ -191,67 +178,23 @@ export default function ProfilePage() {
               </div>
             </section>
 
-            <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <StatCard icon="donut_large" label="Course progress" value={data.learning ? `${data.learning.percentage}%` : '—'} helper={data.learning ? `${data.learning.completed} of ${data.learning.total} milestones` : 'No path selected'} />
-              <StatCard icon="leaderboard" label="Peer standing" value={data.community?.status === 'ALUMNI' ? 'Alumni' : data.community?.rank ? `#${data.community.rank}` : '—'} helper={data.community ? `${data.community.learnerCount} active role learners` : 'Join a role community'} />
-              <StatCard icon="verified" label="Milestones" value={String(data.learning?.completed ?? 0)} helper="Technologies completed" />
-              <StatCard icon="favorite" label="Peer support" value={String(data.community?.cheersReceived ?? 0)} helper={`${data.community?.cheersSent ?? 0} cheers given`} />
-            </section>
 
-            <div className="grid gap-6 lg:grid-cols-3">
-              <div className="space-y-6 lg:col-span-2">
-                <section className="rounded-card border border-outline-variant bg-surface-container-lowest p-6 shadow-sm md:p-7">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <p className="text-label-caps uppercase text-primary">Learning journey</p>
-                      <h2 className="mt-2 text-2xl font-bold text-heading-gray">{data.learning?.path.title ?? 'Start your DevGrid journey'}</h2>
-                      <p className="mt-1 text-sm text-body-gray">{data.learning ? data.learning.role.title : 'Choose an IT role and learning path to begin tracking progress.'}</p>
-                    </div>
-                    {data.learning?.currentTechnology && (
-                      <div className="rounded-xl bg-primary/5 px-4 py-3 text-right">
-                        <span className="block text-xs text-body-gray">Currently learning</span>
-                        <strong className="text-sm text-primary">{data.learning.currentTechnology}</strong>
-                      </div>
-                    )}
-                  </div>
-
-                  {data.learning ? (
-                    <div className="mt-7">
-                      <div className="mb-2 flex items-center justify-between text-sm">
-                        <span className="font-semibold">Path completion</span>
-                        <span className="font-bold text-primary">{data.learning.percentage}%</span>
-                      </div>
-                      <div className="h-3 overflow-hidden rounded-full bg-surface-container-high" role="progressbar" aria-label="Learning path completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={data.learning.percentage}>
-                        <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${data.learning.percentage}%` }} />
-                      </div>
-                      <div className="mt-7">
-                        <div className="flex items-center justify-between">
-                          <h3 className="font-semibold text-heading-gray">Completed technology milestones</h3>
-                          <span className="text-xs text-body-gray">{data.learning.completedTechnologies.length} earned</span>
-                        </div>
-                        {data.learning.completedTechnologies.length ? (
-                          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                            {data.learning.completedTechnologies.map((technology) => (
-                              <div key={`${technology.order}-${technology.name}`} className="flex items-center gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-3.5">
-                                <span className="material-symbols-outlined rounded-full bg-secondary-container p-2 text-on-secondary-container">check</span>
-                                <div className="min-w-0">
-                                  <strong className="block truncate text-sm">{technology.name}</strong>
-                                  <span className="text-xs text-body-gray">{formatDate(technology.completedAt)}</span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="mt-4 rounded-xl border border-dashed border-outline-variant p-6 text-center text-sm text-body-gray">Complete your first technology to earn a milestone.</div>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <Link to="/roles" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary">Explore IT roles <span className="material-symbols-outlined text-lg">arrow_forward</span></Link>
-                  )}
+            <div className="grid gap-6">
+              <aside className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] lg:items-start">
+                <section className="rounded-card border border-outline-variant bg-surface-container-lowest p-6 shadow-sm">
+                  <p className="text-label-caps uppercase text-primary">About</p>
+                  <h2 className="mt-2 text-xl font-bold text-heading-gray">Personal information</h2>
+                  <p className="mt-4 text-sm leading-6 text-body-gray">{data.profile.bio || 'This learner has not added a bio yet.'}</p>
+                  <dl className="mt-6 space-y-4">
+                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">mail</span><div className="min-w-0"><dt className="text-xs text-body-gray">Email</dt><dd className="truncate text-sm font-semibold">{data.profile.email}</dd></div></div>
+                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">school</span><div><dt className="text-xs text-body-gray">College</dt><dd className="text-sm font-semibold">{data.profile.collegeName || 'Not added'}</dd></div></div>
+                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">menu_book</span><div><dt className="text-xs text-body-gray">Education</dt><dd className="text-sm font-semibold">{[data.profile.degree, data.profile.branch].filter(Boolean).join(' · ') || 'Not added'}</dd></div></div>
+                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">event</span><div><dt className="text-xs text-body-gray">Graduation year</dt><dd className="text-sm font-semibold">{data.profile.graduationYear ?? 'Not added'}</dd></div></div>
+                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">calendar_month</span><div><dt className="text-xs text-body-gray">DevGrid member since</dt><dd className="text-sm font-semibold">{formatDate(data.profile.joinedAt)}</dd></div></div>
+                  </dl>
                 </section>
 
-                <section className="rounded-card border border-outline-variant bg-surface-container-lowest p-6 shadow-sm md:p-7">
+                <section className="min-w-0 rounded-card border border-outline-variant bg-surface-container-lowest p-6 shadow-sm md:p-7">
                   <div className="flex items-center justify-between gap-4">
                     <div><p className="text-label-caps uppercase text-primary">Achievement shelf</p><h2 className="mt-2 text-xl font-bold text-heading-gray">Earned achievements</h2></div>
                     <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{achievements.length} unlocked</span>
@@ -273,32 +216,7 @@ export default function ProfilePage() {
                     <div className="mt-5 rounded-xl bg-surface-container-low p-7 text-center text-sm text-body-gray">Your achievements will appear here as you complete real learning milestones.</div>
                   )}
                 </section>
-              </div>
 
-              <aside className="space-y-6">
-                <section className="rounded-card border border-outline-variant bg-surface-container-lowest p-6 shadow-sm">
-                  <p className="text-label-caps uppercase text-primary">About</p>
-                  <h2 className="mt-2 text-xl font-bold text-heading-gray">Personal information</h2>
-                  <p className="mt-4 text-sm leading-6 text-body-gray">{data.profile.bio || 'This learner has not added a bio yet.'}</p>
-                  <dl className="mt-6 space-y-4">
-                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">mail</span><div className="min-w-0"><dt className="text-xs text-body-gray">Email</dt><dd className="truncate text-sm font-semibold">{data.profile.email}</dd></div></div>
-                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">school</span><div><dt className="text-xs text-body-gray">College</dt><dd className="text-sm font-semibold">{data.profile.collegeName || 'Not added'}</dd></div></div>
-                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">menu_book</span><div><dt className="text-xs text-body-gray">Education</dt><dd className="text-sm font-semibold">{[data.profile.degree, data.profile.branch].filter(Boolean).join(' · ') || 'Not added'}</dd></div></div>
-                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">event</span><div><dt className="text-xs text-body-gray">Graduation year</dt><dd className="text-sm font-semibold">{data.profile.graduationYear ?? 'Not added'}</dd></div></div>
-                    <div className="flex gap-3"><span className="material-symbols-outlined text-primary">calendar_month</span><div><dt className="text-xs text-body-gray">DevGrid member since</dt><dd className="text-sm font-semibold">{formatDate(data.profile.joinedAt)}</dd></div></div>
-                  </dl>
-                </section>
-
-                {data.community && (
-                  <section className="rounded-card border border-outline-variant bg-surface-container-lowest p-6 shadow-sm">
-                    <div className="flex items-center justify-between"><div><p className="text-label-caps uppercase text-primary">Community</p><h2 className="mt-2 text-xl font-bold text-heading-gray">Role peers</h2></div><span className="material-symbols-outlined text-3xl text-primary">groups</span></div>
-                    <div className="mt-5 grid grid-cols-2 gap-3">
-                      <div className="rounded-xl bg-surface-container-low p-3 text-center"><strong className="block text-lg">{data.community.learnerCount}</strong><span className="text-xs text-body-gray">Learners</span></div>
-                      <div className="rounded-xl bg-surface-container-low p-3 text-center"><strong className="block text-lg">{data.community.alumniCount}</strong><span className="text-xs text-body-gray">Alumni</span></div>
-                    </div>
-                    <Link to={data.community.status === 'ALUMNI' ? '/peers/alumni' : '/peers'} className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-primary px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/5">Open community <span className="material-symbols-outlined text-lg">arrow_forward</span></Link>
-                  </section>
-                )}
               </aside>
             </div>
           </div>

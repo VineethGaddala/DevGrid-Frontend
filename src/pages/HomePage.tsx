@@ -4,10 +4,10 @@ import { getAccessToken, decodeToken } from '../utils/auth';
 import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../utils/auth';
 import { subscribeToProgressUpdates } from '../utils/progressSync';
-import type { LearningTechnology, VideoCardProps } from '../types/learningPath';
+import type { LearningNode, VideoCardProps } from '../types/learningPath';
 import type { RoleTeaser } from '../types/roleTypes';
 
-const getYouTubeEmbedUrl = (url: string | null): string | null => {
+const getYouTubeVideoId = (url: string | null): string | null => {
   if (!url) return null;
 
   let videoId: string | null = null;
@@ -22,68 +22,62 @@ const getYouTubeEmbedUrl = (url: string | null): string | null => {
     if (url.length === 11 && !url.includes('/')) videoId = url;
   }
 
-  return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+  return videoId;
 };
 
-const VideoCard: React.FC<VideoCardProps> = ({ title, technologyName, videoUrl, isLocked, isActive, userTechRole }) => {
+const VideoCard: React.FC<VideoCardProps> = ({ nodeId, nodeTitle, videoUrl, isLocked, isActive, userTechRole }) => {
   const navigate = useNavigate();
-  const embedUrl = getYouTubeEmbedUrl(videoUrl);
+  const youtubeVideoId = getYouTubeVideoId(videoUrl);
+  const thumbnailUrl = youtubeVideoId ? `https://i.ytimg.com/vi/${youtubeVideoId}/hqdefault.jpg` : null;
 
   const handleClick = () => {
-    if (!userTechRole) return;
-    const urlTitle = technologyName.toLowerCase().replace(/\s+/g, ' ');
+    if (!userTechRole || isLocked) return;
     const roleSlug = userTechRole.toLowerCase().replace(/\s+/g, '-');
-    navigate(`/resources/${roleSlug}/${encodeURIComponent(urlTitle)}`);
+    navigate(`/resources/${roleSlug}/${encodeURIComponent(nodeId)}`);
   };
 
   return (
-    <div className="min-w-[280px] bg-surface-container-lowest rounded-xl border border-surface-variant shadow-sm overflow-hidden flex flex-col snap-center snap-always transition-transform hover:-translate-y-1 duration-300 cursor-pointer" onClick={handleClick}>
-      <div className="h-32 bg-surface-container relative">
-        {embedUrl ? (
-          <iframe
-            className="w-full h-full"
-            src={embedUrl}
-            title={technologyName}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
+    <button
+      type="button"
+      disabled={isLocked}
+      onClick={handleClick}
+      className={`group min-w-[290px] text-left bg-surface-container-lowest rounded-2xl border overflow-hidden flex flex-col snap-center snap-always transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+        isLocked
+          ? 'border-surface-variant opacity-75 cursor-not-allowed'
+          : 'border-outline-variant shadow-sm hover:-translate-y-1 hover:shadow-lg cursor-pointer'
+      }`}
+    >
+      <div className="h-74 bg-surface-container relative overflow-hidden">
+        {thumbnailUrl ? (
+          <img className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" src={thumbnailUrl} alt="" />
         ) : videoUrl ? (
-          <img className="w-full h-full object-cover" src={videoUrl} alt={technologyName} />
+          <img className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" src={videoUrl} alt="" />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-surface-container">
             <span className="material-symbols-outlined text-4xl text-outline">{isLocked ? 'lock' : 'play_circle'}</span>
           </div>
         )}
-        {isActive && (
-          <div className="absolute top-2 right-2 bg-primary text-on-primary text-[10px] font-label-caps px-2 py-0.5 rounded-full">
-            Active
-          </div>
-        )}
-        {isLocked && (
-          <div className="absolute top-2 right-2 bg-surface-variant text-on-surface-variant text-[10px] font-label-caps px-2 py-0.5 rounded-full">
-            Locked
+        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-transparent" />
+        <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-heading-gray shadow-sm">
+          <span className="material-symbols-outlined text-[15px]">{isLocked ? 'lock' : isActive ? 'play_circle' : 'check_circle'}</span>
+          {isLocked ? 'Locked' : isActive ? 'Continue learning' : 'Completed'}
+        </div>
+        {!isLocked && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="material-symbols-outlined grid h-12 w-12 place-items-center rounded-full bg-white/95 text-3xl text-primary shadow-lg transition-transform group-hover:scale-110">play_arrow</span>
           </div>
         )}
       </div>
-      <div className="p-4 flex flex-col flex-1 space-y-2">
+      <div className="p-5 flex flex-col flex-1 gap-4">
         <div>
-          <span className="inline-block px-2 py-0.5 rounded-full font-label-caps text-[10px] mb-2 bg-primary-fixed text-on-primary-fixed-variant">
-            {technologyName}
-          </span>
-          <h3 className="font-headline-h3 text-[18px] font-semibold text-heading-gray leading-tight line-clamp-2">
-            {title}
-          </h3>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">{nodeTitle}</p>
         </div>
-        <div className="mt-auto">
-          <div className="flex justify-between font-body-sm text-xs text-body-gray">
-            <span>{isLocked ? 'Locked' : isActive ? 'Start here' : 'Available'}</span>
-            <span className="material-symbols-outlined text-sm">
-              {isLocked ? 'lock' : isActive ? 'play_arrow' : 'check_circle'}
-            </span>
-          </div>
+        <div className="mt-auto flex items-center justify-between border-t border-surface-variant pt-3 text-sm font-semibold">
+          <span className={isLocked ? 'text-on-surface-variant' : 'text-primary'}>{isLocked ? 'Complete previous lesson' : isActive ? 'Watch lesson' : 'Review lesson'}</span>
+          <span className="material-symbols-outlined text-lg transition-transform group-hover:translate-x-1">arrow_forward</span>
         </div>
       </div>
-    </div>
+    </button>
   );
 };
 
@@ -103,7 +97,7 @@ export default function Home() {
   const [isLoadingPaths, setIsLoadingPaths] = useState(userState === 'NEW_USER');
   const [pathError, setPathError] = useState<string | null>(null);
 
-  const [technologies, setTechnologies] = useState<LearningTechnology[]>([]);
+  const [technologies, setTechnologies] = useState<LearningNode[]>([]);
   const [isLoadingPath, setIsLoadingPath] = useState(
     userState !== 'NEW_USER' && userState !== undefined && userState !== null,
   );
@@ -139,7 +133,7 @@ export default function Home() {
     const response = await apiClient.get('/users/me/path', {
       params: { progressVersion: Date.now() },
     });
-    return (response.data.technologiesJson as LearningTechnology[]) || [];
+    return (response.data.technologiesJson as LearningNode[]) || [];
   }, [userState]);
 
   const getPathRequestError = useCallback((err: unknown) => {
@@ -196,8 +190,10 @@ export default function Home() {
 
   const activeTech = technologies.find(t => t.status === 'ACTIVE');
   const nextLockedTech = technologies.find(t => t.status === 'LOCKED');
+  const hasCompletedLesson = technologies.some((technology) => technology.status === 'COMPLETED');
+  const learningSectionTitle = hasCompletedLesson ? 'Continue Learning' : 'Start Learning';
 
-  const videoCards = [activeTech, nextLockedTech].filter((tech): tech is LearningTechnology => Boolean(tech));
+  const videoCards = [activeTech, nextLockedTech].filter((tech): tech is LearningNode => Boolean(tech));
 
   return (
     <div className="bg-background text-on-surface font-body pt-14 pb-20 md:pb-0 antialiased min-h-screen">
@@ -272,7 +268,7 @@ export default function Home() {
               <div className="text-center">
                 {/* <Link
                   to="/roles"
-                  className="text-body-sm text-primary hover:underline font-semibold inline-flex items-center gap-1"
+                  className="text-body-sm text-primary hover:underline font-semibold inline-flex items-center gap-1" 
                 >
                   View all roles <span className="material-symbols-outlined text-sm">chevron_right</span>
                 </Link> */}
@@ -300,14 +296,17 @@ export default function Home() {
               </Link>
             </section>
             
-            <section className="space-y-4 px-2">
-              <div className="flex items-center justify-between">
-                <h2 className="text-headline-h2 text-heading-gray">Start Learning</h2>
-                <Link
-                  to="/path"
-                  className="text-body-sm text-primary hover:underline font-semibold flex items-center gap-1"
-                >
-                  View all <span className="material-symbols-outlined text-sm">chevron_right</span>
+            <section className="rounded-3xl border border-outline-variant bg-surface-container-low p-4 sm:p-6">
+              <div className="mb-5 flex items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Your next steps</p>
+                  <h2 className="mt-1 text-headline-h2 text-heading-gray">{learningSectionTitle}</h2>
+                  <p className="mt-1 text-sm text-body-gray">
+                    {hasCompletedLesson ? 'You passed a lesson—keep building on that momentum.' : 'Begin with your first lesson and build momentum.'}
+                  </p>
+                </div>
+                <Link to="/path" className="hidden shrink-0 items-center gap-1 rounded-full border border-primary px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 sm:flex">
+                  View path <span className="material-symbols-outlined text-sm">arrow_forward</span>
                 </Link>
               </div>
 
@@ -316,14 +315,15 @@ export default function Home() {
               ) : pathProgressError ? (
                 <div className="text-center text-error bg-error-container p-4 rounded-lg">{pathProgressError}</div>
               ) : videoCards.length > 0 ? (
-                <div className="flex overflow-x-auto gap-4 pb-4 no-scrollbar -mx-gutter-mobile px-gutter-mobile snap-x snap-mandatory">
+                <div className="flex overflow-x-auto gap-4 pb-2 no-scrollbar snap-x snap-mandatory lg:grid lg:grid-cols-2 lg:overflow-visible">
                   {videoCards.map((tech) => {
-                    const primaryVideo = tech.resources.find(r => r.type === 'VIDEO' && r.title === 'primary');
+                    const primaryVideo = tech.resources.find((resource) => resource.type === 'VIDEO' && resource.isPrimary);
                     return (
                       <VideoCard
-                        key={tech.name}
-                        title={primaryVideo?.title || `${tech.name} Lesson`}
-                        technologyName={tech.name}
+                        key={tech.title}
+                        nodeId={tech.id}
+                        title={primaryVideo?.title || `${tech.title} Lesson`}
+                        nodeTitle={tech.title}
                         videoUrl={primaryVideo?.url || null}
                         isLocked={tech.status === 'LOCKED'}
                         isActive={tech.status === 'ACTIVE'}
@@ -333,7 +333,7 @@ export default function Home() {
                   })}
                 </div>
               ) : (
-                <div className="text-center text-body-gray py-8">No videos available yet.</div>
+                <div className="rounded-2xl border border-dashed border-outline-variant bg-surface-container-lowest px-5 py-10 text-center text-body-gray">No videos available yet.</div>
               )}
             </section>
         </>

@@ -1,4 +1,4 @@
-import type { LearningTechnology } from './learningPath';
+import type { LearningNode } from './learningPath';
 import type { RoleOption, RoleSummary } from './roleTypes';
 
 export type AdminRoleSummary = RoleSummary;
@@ -11,7 +11,8 @@ export interface AdminPath {
   complexity: string;
   salary: string;
   employers: string[];
+  fresherDemand: number;
   roleId: string;
   role?: { title: string };
-  technologiesJson: LearningTechnology[];
+  technologiesJson: LearningNode[];
 }

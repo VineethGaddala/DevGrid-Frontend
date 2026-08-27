@@ -5,20 +5,24 @@ export type ProgressStatus = 'LOCKED' | 'ACTIVE' | 'COMPLETED';
 export type PathNodeStatus = 'completed' | 'active' | 'locked';
 
 export interface LearningResource {
+  id: string;
   title: string;
   url: string;
   type: ResourceKind;
+  isPrimary: boolean;
 }
 
-export interface LearningTechnology {
+export interface LearningNode {
+  id: string;
   order: number;
-  name: string;
+  title: string;
   icon: string;
+  technologies: string[];
   resources: LearningResource[];
   status?: ProgressStatus;
 }
 
-export type ProgressTechnology = Omit<LearningTechnology, 'status'> & {
+export type ProgressNode = Omit<LearningNode, 'status'> & {
   status: ProgressStatus;
 };
 
@@ -39,15 +43,10 @@ export interface PathNodeProps {
 
 export interface VideoCardProps {
   title: string;
-  technologyName: string;
+  nodeId: string;
+  nodeTitle: string;
   videoUrl: string | null;
   isLocked: boolean;
   isActive: boolean;
   userTechRole?: string | null;
-}
-
-export interface ProgressUpdateResponse {
-  updated: boolean;
-  completedTechnology?: string;
-  nextTechnology?: string | null;
 }

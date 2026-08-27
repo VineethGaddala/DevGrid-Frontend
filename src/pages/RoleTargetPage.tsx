@@ -14,14 +14,15 @@ const RoleCard: React.FC<RoleStackCardProps> = ({ role, onSelect, isLoading }) =
   // };
 
   return (
-    <div className="bg-surface-container-lowest rounded-xl border border-surface-container-high shadow-sm sm-px-2 sm-py-6 flex flex-col hover:border-primary-container transition-colors group">
+    <div className="group flex h-full flex-col rounded-3xl border border-outline-variant bg-surface-container-lowest shadow-sm transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
       <div className="p-6 flex flex-col gap-5 h-full">
-        <div className="flex flex-col gap-1">
-          <h3 className="font-headline-h3 text-headline-h3 text-heading-gray">{role.title}</h3>
+        <div className="flex items-start justify-between gap-3">
+          <div><p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Specialization</p><h3 className="mt-1 text-xl font-semibold text-heading-gray">{role.title}</h3></div>
+          <span className="material-symbols-outlined rounded-xl bg-primary-fixed p-2 text-primary">account_tree</span>
         </div> 
-        <div className="flex flex-col gap-3 py-4 border-y border-outline-variant/20 flex-grow">
+        <div className="flex flex-col gap-4 border-y border-outline-variant py-4 flex-grow">
           <div className="flex flex-col gap-1">
-            <p className="font-code text-code text-on-surface bg-surface-container-low p-2 rounded-md whitespace-pre-wrap leading-tight">
+            <p className="text-sm leading-6 text-body-gray whitespace-pre-wrap">
               {/* {isExpanded || (role.description && role.description.length <= 40)
                 ? role.description
                 : `${role.description.substring(0, 40)}... `}
@@ -38,26 +39,31 @@ const RoleCard: React.FC<RoleStackCardProps> = ({ role, onSelect, isLoading }) =
           </div>
           <div className="flex flex-col gap-2 mt-2">
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-surface-container-low p-3 rounded-lg">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-surface-container-low p-3 rounded-xl">
               <span className="block text-label-caps font-label-caps text-on-surface-variant uppercase mb-1">Salary</span>
               <span className="font-body text-body font-semibold text-heading-gray">{role.salary}</span>
             </div>
-            <div className="bg-surface-container-low p-3 rounded-lg">
+            <div className="bg-surface-container-low p-3 rounded-xl">
               <span className="block text-label-caps font-label-caps text-on-surface-variant uppercase mb-1">Complexity</span>
               <span className="font-body text-body font-semibold text-info">{role.complexity}</span>
             </div>
           </div>
+          <div className="rounded-xl border border-primary/15 bg-primary/5 p-3">
+            <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold uppercase tracking-[0.1em] text-primary">Fresher demand</span><span className="text-sm font-bold text-primary">{role.fresherDemand}/100</span></div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-primary/15"><div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${role.fresherDemand}%` }} /></div></div>
+            <p className="mt-2 text-xs text-body-gray">Compared with other entry-level specializations.</p>
+          </div>
           <div className="flex flex-col gap-1 mt-auto pt-2">
-            <span className="font-label-caps text-label-caps text-on-surface-variant">Best Employers</span>
+            <span className="font-label-caps text-label-caps text-on-surface-variant uppercase">Best Employers</span>
             <span className="font-body-sm text-body-sm text-on-surface">{Array.isArray(role.employers) ? role.employers.join(', ') : role.employers}</span>
           </div>
         </div>
         <button
-          className={`w-full h-11 rounded-[10px] font-body text-body font-medium transition-colors mt-auto
+          className={`w-full h-11 rounded-full font-body text-body font-semibold transition-colors mt-auto
             ${role.availability
-              ? 'bg-primary/10 hover:bg-primary/10 text-primary border border-primary/20'
-              : 'bg-surface-container-high text-on-surface-variant  bg-outline-variant cursor-not-allowed'
+              ? 'bg-primary text-on-primary hover:bg-primary-container shadow-sm'
+              : 'bg-surface-container-high text-on-surface-variant cursor-not-allowed'
             }`}
           disabled={!role.availability || isLoading}
           onClick={() => role.availability && onSelect(role.id)}
@@ -65,7 +71,6 @@ const RoleCard: React.FC<RoleStackCardProps> = ({ role, onSelect, isLoading }) =
           {isLoading ? 'Selecting...' : (role.availability ? `Select ${role.title.split(' ')[0]}` : 'Coming soon...')}
         </button>
       </div>
-    </div>
   );
 };
 
@@ -84,12 +89,11 @@ const FullStackRolesPage: React.FC = () => {
         // You might need to map the response data to fit the RoleStack interface
         setRoleStacks(response.data.map((path: RoleTargetPath) => ({
           ...path,
-          techStack: Array.isArray(path.technologiesJson) ? path.technologiesJson.map((technology) => technology.name).join(', ') : '',
+          techStack: Array.isArray(path.technologiesJson) ? path.technologiesJson.flatMap((node) => node.technologies ?? [node.title]).join(', ') : '',
           availability: true,
         })));
       } catch (err: unknown) {
-        if(err instanceof AxiosError) setError(err.message)
-        setError('Failed to fetch role paths.');
+        setError(err instanceof AxiosError ? err.response?.data?.message || err.message : 'Failed to fetch role paths.');
       } finally {
         setIsFetching(false);
       }
@@ -131,21 +135,23 @@ const FullStackRolesPage: React.FC = () => {
       <div className="bg-background text-on-background font-body min-h-screen pb-24">
         <Header />
 
-        <main className="pt-24 px-gutter-mobile md:px-gutter-desktop max-w-container-max mx-auto">
-          <div className="mb-section-gap max-w-3xl">
-            <h1 className="font-headline-h3 text-headline-h3 text-heading-gray mb-4">Full Stack Developer</h1>
-            <p className="font-body-lg text-body-lg text-body-gray">The Full Stack Developer role encompasses multiple technology stacks. Choose the path that best aligns with your career goals and interests. Each specialization offers unique challenges and opportunities.</p>
-          </div>
+        <main className="pt-20 md:pt-24 px-gutter-mobile md:px-gutter-desktop max-w-container-max mx-auto">
+          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-[#3979e7] px-6 py-8 text-on-primary shadow-lg md:px-9 md:py-10">
+            <div className="absolute -right-12 -top-20 h-56 w-56 rounded-full bg-white/10" />
+            <div className="relative max-w-2xl"><p className="text-xs font-bold uppercase tracking-[0.16em] text-white/75">Choose your path</p><h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">Full Stack Developer</h1><p className="mt-3 text-sm leading-6 text-white/85 md:text-base">Choose the specialization that best fits your career goals. Every path gives you a focused set of technologies to master.</p></div>
+          </section>
+
+          <div className="mt-8 mb-6"><p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Available learning paths</p><h2 className="mt-1 text-2xl font-semibold text-heading-gray">Pick a specialization</h2></div>
 
           {error && (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-6" role="alert">
+            <div className="bg-error-container border border-error text-on-error-container px-4 py-3 rounded-2xl relative mb-6" role="alert">
               <span className="block sm:inline">{error}</span>
             </div>
           )}
           {isFetching ? (
-            <div className="text-center p-8">Loading roles...</div>
+            <div className="py-16 text-center text-body-gray"><span className="material-symbols-outlined animate-pulse text-4xl text-primary">account_tree</span><p className="mt-3">Loading learning paths...</p></div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {roleStacks.map((stack) => (
                 <RoleCard 
                   key={stack.id || stack.title} 

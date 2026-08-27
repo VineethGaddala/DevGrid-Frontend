@@ -1,5 +1,5 @@
 
-import type { LearningTechnology } from './learningPath';
+import type { LearningNode } from './learningPath';
 
 export interface RoleTargetPath {
   id: string;
@@ -8,7 +8,8 @@ export interface RoleTargetPath {
   salary: string;
   complexity: string;
   employers: string[];
-  technologiesJson: Array<Pick<LearningTechnology, 'name'>>;
+  fresherDemand: number;
+  technologiesJson: Array<Pick<LearningNode, 'title' | 'technologies'>>;
 }
 
 export interface RoleStack {
@@ -18,6 +19,7 @@ export interface RoleStack {
   salary: string;
   complexity: string;
   employers: string[];
+  fresherDemand: number;
   availability: boolean;
   techStack: string;
 }

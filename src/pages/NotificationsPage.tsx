@@ -144,7 +144,6 @@ export default function NotificationsPage() {
               {([
                 ['cheersPush', 'Cheers'],
                 ['milestonesPush', 'Technology milestones'],
-                ['digestPush', 'Weekly digest'],
               ] as const).map(([key, label]) => (
                 <label key={key} className="flex items-center justify-between text-sm">
                   {label}

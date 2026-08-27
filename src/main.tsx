@@ -17,6 +17,7 @@ import RoleFormPage from './pages/admin/RoleFormPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage'; // Import the new dashboard page
 import AdminPathsPage from './pages/admin/AdminPathsPage';
 import PathFormPage from './pages/admin/PathFormPage';
+import AssessmentWorkspacePage from './pages/admin/AssessmentWorkspacePage';
 
 // --- Route Protection ---
 import ProtectedRoute from './components/ProtectedRoute';
@@ -25,6 +26,7 @@ import PeersPage from './pages/PeersPage';
 import NotificationsPage from './pages/NotificationsPage';
 import AlumniPage from './pages/AlumniPage';
 import ProfilePage from './pages/ProfilePage';
+import AssessmentPage from './pages/AssessmentPage';
 
 /**
  * Top-level layout to wrap the app with global providers (if any).
@@ -70,8 +72,12 @@ const router = createBrowserRouter([
         element: <ProtectedRoute><PathPage /></ProtectedRoute>,
       },
       {
-        path: '/resources/:role/:technology',
+        path: '/resources/:role/:nodeId',
         element: <ProtectedRoute><ResourcePage /></ProtectedRoute>,
+      },
+      {
+        path: '/assessments/:nodeId/:resourceId',
+        element: <ProtectedRoute><AssessmentPage /></ProtectedRoute>,
       },
       {
         path: '/peers',
@@ -118,7 +124,8 @@ const router = createBrowserRouter([
             path: 'paths/new',
             element: <PathFormPage />
           },
-          { path: 'paths/:id/edit', element: <PathFormPage /> }
+          { path: 'paths/:id/edit', element: <PathFormPage /> },
+          { path: 'paths/:pathId/assessments', element: <AssessmentWorkspacePage /> }
         ]
       }
     ],
