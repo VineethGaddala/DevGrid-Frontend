@@ -1,19 +1,18 @@
 import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useMemo } from 'react';
 import { getAccessToken, decodeToken } from '../utils/auth';
 import type { RouteGuardProps } from '../types/authTypes';
 
 const AdminRoute: React.FC<RouteGuardProps> = ({ children }) => {
-  const location = useLocation();
   const user = useMemo(() => {
     const token = getAccessToken();
     return decodeToken(token);
   }, []);
 
   if (!user) {
-    // User not logged in
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    // Unauthenticated visitors return to the public landing page.
+    return <Navigate to="/" replace />;
   }
 
   if (user.role !== 'ADMIN') {

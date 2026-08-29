@@ -6,6 +6,7 @@ import './styles/index.css';
 
 // --- Page Components ---
 import HomePage from './pages/HomePage';
+import LandingPage from './pages/LandingPage';
 import RolesPage from './pages/RolesPage';
 import SignUpPage from './pages/SignupLogin';
 import LoginPage from './pages/LoginPage';
@@ -45,7 +46,7 @@ const router = createBrowserRouter([
       // --- Public Routes ---
       {
         path: '/',
-        element: <HomePage />, // Public landing page
+        element: <LandingPage />,
       },
       {
         path: '/signup',

@@ -151,7 +151,7 @@ apiClient.interceptors.response.use(
 
       processQueue(refreshError, null);
       setAccessToken(null); 
-      window.location.href = '/login'; 
+      window.location.href = '/';
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

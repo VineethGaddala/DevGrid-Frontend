@@ -151,7 +151,7 @@ export default function ProfilePage() {
       await apiClient.post('/auth/logout');
     } finally {
       setAccessToken(null);
-      navigate('/login');
+      navigate('/');
     }
   };
 

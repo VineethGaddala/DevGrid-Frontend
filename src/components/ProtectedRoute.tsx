@@ -6,9 +6,9 @@ import type { RouteGuardProps } from '../types/authTypes';
 const ProtectedRoute: React.FC<RouteGuardProps> = ({ children }) => {
   const token = getAccessToken();
 
-  if (!token ) {
-    // If no token or token is expired, redirect to login.
-    return <Navigate to="/login" replace />;
+  if (!token) {
+    // Unauthenticated visitors return to the public landing page.
+    return <Navigate to="/" replace />;
   }
 
   // If token is valid, render the children components.
