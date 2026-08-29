@@ -4,6 +4,7 @@ import { useNavigate, Link} from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import apiClient, {getAccessToken, decodeToken} from '../utils/auth';
 import type { PathNodeData, PathNodeProps, ProgressNode } from '../types/learningPath';
+import PathProgressTracker from '../components/PathProgressTracker';
 
 const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
   const isCompleted = node.status === 'completed';
@@ -155,22 +156,7 @@ const PathPage: React.FC = () => {
     <div className="min-h-screen bg-background text-on-surface font-body antialiased">
       <Header />
       <main className="mx-auto w-full max-w-5xl px-gutter-mobile pb-24 pt-24 md:px-gutter-desktop md:pt-28">
-        <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-[#1f6ae5] px-5 py-6 text-on-primary shadow-lg sm:px-8 sm:py-8">
-          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/75">Your learning journey</p>
-              <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{pathTitle}</h1>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-white/85">Take one focused step at a time. Each completed lesson unlocks the next part of your path.</p>
-            </div>
-            <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 backdrop-blur-sm sm:min-w-36">
-              <p className="text-2xl font-bold">{completionPercentage}%</p>
-              <p className="text-xs font-semibold uppercase tracking-wide text-white/75">Complete</p>
-            </div>
-          </div>
-          <div className="mt-6 h-2 overflow-hidden rounded-full bg-white/20">
-            <div className="h-full rounded-full bg-white transition-all duration-700" style={{ width: `${completionPercentage}%` }} />
-          </div>
-        </section>
+        <PathProgressTracker pathTitle={pathTitle} completionPercentage={completionPercentage} />
 
         {isLoading ? (
           <div className="py-16 text-center text-body-gray">Loading your learning path...</div>

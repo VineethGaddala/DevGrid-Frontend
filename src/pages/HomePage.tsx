@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useEffect, useState } from 'react';
 import Header from '../components/Header';
-import { getAccessToken, decodeToken } from '../utils/auth';
+import { getAccessToken, decodeToken, setAccessToken } from '../utils/auth';
 import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../utils/auth';
 import { subscribeToProgressUpdates } from '../utils/progressSync';
 import type { LearningNode, VideoCardProps } from '../types/learningPath';
 import type { RoleTeaser } from '../types/roleTypes';
+import PathProgressTracker from '../components/PathProgressTracker';
 
 const getYouTubeVideoId = (url: string | null): string | null => {
   if (!url) return null;
@@ -41,31 +42,32 @@ const VideoCard: React.FC<VideoCardProps> = ({ nodeId, nodeTitle, videoUrl, isLo
       type="button"
       disabled={isLocked}
       onClick={handleClick}
-      className={`group min-w-[290px] text-left bg-surface-container-lowest rounded-2xl border overflow-hidden flex flex-col snap-center snap-always transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+      className={`group min-w-[290px] md:min-w-0 md:w-[46%] md:flex-none text-left bg-surface-container-lowest rounded-2xl border overflow-hidden flex flex-col snap-center snap-always transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         isLocked
           ? 'border-surface-variant opacity-75 cursor-not-allowed'
           : 'border-outline-variant shadow-sm hover:-translate-y-1 hover:shadow-lg cursor-pointer'
       }`}
     >
-      <div className="h-74 bg-surface-container relative overflow-hidden">
+      <div className=" bg-surface-container relative overflow-hidden">
         {thumbnailUrl ? (
-          <img className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" src={thumbnailUrl} alt="" />
+          <img className="w-full object-cover transition-transform duration-500 group-hover:scale-105" src={thumbnailUrl} alt="" />
         ) : videoUrl ? (
-          <img className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" src={videoUrl} alt="" />
+          <img className="w-full object-cover transition-transform duration-500 group-hover:scale-105" src={videoUrl} alt="" />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-surface-container">
             <span className="material-symbols-outlined text-4xl text-outline">{isLocked ? 'lock' : 'play_circle'}</span>
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-transparent" />
-        <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-heading-gray shadow-sm">
-          <span className="material-symbols-outlined text-[15px]">{isLocked ? 'lock' : isActive ? 'play_circle' : 'check_circle'}</span>
-          {isLocked ? 'Locked' : isActive ? 'Continue learning' : 'Completed'}
-        </div>
-        {!isLocked && (
+        {!isLocked ? (
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="material-symbols-outlined grid h-12 w-12 place-items-center rounded-full bg-white/95 text-3xl text-primary shadow-lg transition-transform group-hover:scale-110">play_arrow</span>
+            <span className=" material-symbols-outlined grid h-12 w-12 py-3 text-center rounded-full bg-white/95 text-3xl text-primary shadow-lg transition-transform group-hover:scale-110">play_arrow</span>
           </div>
+        ):(
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className=" material-symbols-outlined grid h-12 w-12 py-3 text-center rounded-full bg-white/95 text-3xl text-primary shadow-lg transition-transform group-hover:scale-110">lock</span>
+          </div>
+
         )}
       </div>
       <div className="p-5 flex flex-col flex-1 gap-4">
@@ -82,11 +84,12 @@ const VideoCard: React.FC<VideoCardProps> = ({ nodeId, nodeTitle, videoUrl, isLo
 };
 
 export default function Home() {
-  const userState = useMemo(() => {
+  const initialUserState = useMemo(() => {
     const token = getAccessToken();
     const decoded = decodeToken(token);
     return decoded?.state;
   }, []);
+  const [userState, setUserState] = useState(initialUserState);
 
   const user = useMemo(() => {
     const token = getAccessToken();
@@ -98,6 +101,7 @@ export default function Home() {
   const [pathError, setPathError] = useState<string | null>(null);
 
   const [technologies, setTechnologies] = useState<LearningNode[]>([]);
+  const [pathTitle, setPathTitle] = useState('Your Learning Path');
   const [isLoadingPath, setIsLoadingPath] = useState(
     userState !== 'NEW_USER' && userState !== undefined && userState !== null,
   );
@@ -133,7 +137,10 @@ export default function Home() {
     const response = await apiClient.get('/users/me/path', {
       params: { progressVersion: Date.now() },
     });
-    return (response.data.technologiesJson as LearningNode[]) || [];
+    return {
+      technologies: (response.data.technologiesJson as LearningNode[]) || [],
+      title: response.data.title as string | undefined,
+    };
   }, [userState]);
 
   const getPathRequestError = useCallback((err: unknown) => {
@@ -147,9 +154,10 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     void requestPath()
-      .then((techs) => {
-        if (!active || !techs) return;
-        setTechnologies(techs);
+      .then((path) => {
+        if (!active || !path) return;
+        setTechnologies(path.technologies);
+        if (path.title) setPathTitle(path.title);
         setPathProgressError(null);
       })
       .catch((requestError: unknown) => {
@@ -163,8 +171,10 @@ export default function Home() {
       setIsLoadingPath(true);
       setPathProgressError(null);
       void requestPath()
-        .then((techs) => {
-          if (active && techs) setTechnologies(techs);
+        .then((path) => {
+          if (!active || !path) return;
+          setTechnologies(path.technologies);
+          if (path.title) setPathTitle(path.title);
         })
         .catch((requestError: unknown) => {
           if (active) setPathProgressError(getPathRequestError(requestError));
@@ -189,11 +199,30 @@ export default function Home() {
   }, [getPathRequestError, requestPath]);
 
   const activeTech = technologies.find(t => t.status === 'ACTIVE');
-  const nextLockedTech = technologies.find(t => t.status === 'LOCKED');
+  const nextLockedTechs = technologies.filter((technology) => technology.status === 'LOCKED').slice(0, 2);
   const hasCompletedLesson = technologies.some((technology) => technology.status === 'COMPLETED');
+  const completionPercentage = technologies.length > 0
+    ? Math.round((technologies.filter((technology) => technology.status === 'COMPLETED').length / technologies.length) * 100)
+    : 0;
   const learningSectionTitle = hasCompletedLesson ? 'Continue Learning' : 'Start Learning';
 
-  const videoCards = [activeTech, nextLockedTech].filter((tech): tech is LearningNode => Boolean(tech));
+  const videoCards = [activeTech, ...nextLockedTechs].filter((tech): tech is LearningNode => Boolean(tech));
+  const [isOpeningPath, setIsOpeningPath] = useState(false);
+  const navigate = useNavigate();
+
+  const openLearningPath = async () => {
+    setIsOpeningPath(true);
+    try {
+      if (userState === 'ROLE_CHOSEN') {
+        const response = await apiClient.post('/users/me/complete-onboarding');
+        if (response.data.accessToken) setAccessToken(response.data.accessToken);
+        setUserState(response.data.state);
+      }
+      navigate('/path');
+    } finally {
+      setIsOpeningPath(false);
+    }
+  };
 
   return (
     <div className="bg-background text-on-surface font-body pt-14 pb-20 md:pb-0 antialiased min-h-screen">
@@ -282,19 +311,18 @@ export default function Home() {
 
       {(userState === 'ROLE_CHOSEN' || userState === 'ONBOARDING_COMPLETED') && (
         <>
-          <section className="bg-surface-container-low rounded-xl p-8 flex flex-col items-center text-center space-y-4 border border-outline-variant">
-              <span className="material-symbols-outlined text-5xl text-primary">celebration</span>
-              <h2 className="text-headline-h2 text-heading-gray">
-                You're All Set!
-              </h2>
-              <p className="text-body text-body-gray max-w-md">
-                You've successfully chosen your role. Now it's time master the technologies. Let's look at the path ahead.
-              </p>
-              <Link to="/path" className="bg-primary hover:bg-primary/90 text-on-primary font-body text-body font-semibold py-3 px-8 rounded-full shadow-sm transition-colors duration-200 active:scale-95 flex items-center gap-2">
-                Learning Path
-                <span className="material-symbols-outlined text-sm">arrow_forward</span>
-              </Link>
-            </section>
+          {isLoadingPath ? (
+            <div className="rounded-3xl bg-surface-container-low px-5 py-10 text-center text-body-gray">Loading your learning path...</div>
+          ) : pathProgressError ? (
+            <div className="rounded-3xl border border-error bg-error-container p-5 text-on-error-container">{pathProgressError}</div>
+          ) : (
+            <PathProgressTracker
+              pathTitle={pathTitle}
+              completionPercentage={completionPercentage}
+              onOpenPath={openLearningPath}
+              isOpening={isOpeningPath}
+            />
+          )}
             
             <section className="rounded-3xl border border-outline-variant bg-surface-container-low p-4 sm:p-6">
               <div className="mb-5 flex items-end justify-between gap-4">
@@ -315,7 +343,7 @@ export default function Home() {
               ) : pathProgressError ? (
                 <div className="text-center text-error bg-error-container p-4 rounded-lg">{pathProgressError}</div>
               ) : videoCards.length > 0 ? (
-                <div className="flex overflow-x-auto gap-4 pb-2 no-scrollbar snap-x snap-mandatory lg:grid lg:grid-cols-2 lg:overflow-visible">
+                <div className="flex overflow-x-auto gap-4 pb-2 no-scrollbar snap-x snap-mandatory">
                   {videoCards.map((tech) => {
                     const primaryVideo = tech.resources.find((resource) => resource.type === 'VIDEO' && resource.isPrimary);
                     return (

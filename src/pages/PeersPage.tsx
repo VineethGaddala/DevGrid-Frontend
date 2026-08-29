@@ -12,7 +12,6 @@ import type {
   PeerStanding,
   PeerSummary,
 } from '../types/peer';
-import { disablePushNotifications, enablePushNotifications, getPushEnabled, pushNotificationsSupported } from '../utils/pushNotifications';
 
 const encouragements: EncouragementOption[] = [
   { value: 'NICE_PROGRESS', label: 'Nice progress', icon: 'thumb_up' },
@@ -40,8 +39,6 @@ export default function PeersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [pushBusy, setPushBusy] = useState(false);
   const [cheeringId, setCheeringId] = useState<string | null>(null);
 
   const loadSummary = useCallback(async () => {
@@ -74,16 +71,14 @@ export default function PeersPage() {
       apiClient.get<PeerFeedResponse>('/peers/feed', {
         params: { limit: 20 },
       }),
-      getPushEnabled(),
     ])
-      .then(([summaryResponse, leaderboardResponse, feedResponse, enabled]) => {
+      .then(([summaryResponse, leaderboardResponse, feedResponse]) => {
         if (!active) return;
         setSummary(summaryResponse.data);
         setLeaderboard(leaderboardResponse.data.items);
         setLeaderboardPagination(leaderboardResponse.data.pagination);
         setFeed(feedResponse.data.items);
         setNextCursor(feedResponse.data.nextCursor);
-        setPushEnabled(enabled);
         setError(null);
       })
       .catch((requestError: unknown) => {
@@ -167,20 +162,6 @@ export default function PeersPage() {
       window.clearTimeout(refreshTimer);
     };
   }, [loadFeed, loadLeaderboard, loadSummary]);
-
-  const togglePush = async () => {
-    setPushBusy(true);
-    setError(null);
-    try {
-      if (pushEnabled) await disablePushNotifications();
-      else await enablePushNotifications();
-      setPushEnabled(!pushEnabled);
-    } catch (pushError) {
-      setError(pushError instanceof Error ? pushError.message : 'Could not update Web Push.');
-    } finally {
-      setPushBusy(false);
-    }
-  };
 
   const sendCheer = async (activityId: string, template: CheerTemplate) => {
     setCheeringId(activityId);
@@ -268,13 +249,6 @@ export default function PeersPage() {
                 )}
               </div>
 
-              <div className="rounded-3xl border border-outline-variant bg-surface-container-low p-5 space-y-4">
-                <div className="flex gap-3"><span className="material-symbols-outlined grid h-10 w-10 place-items-center rounded-xl bg-primary-fixed text-primary">notifications</span><div><h2 className="font-semibold text-heading-gray">Stay in the loop</h2><p className="text-xs text-body-gray mt-1">Milestones and cheers from your learning community.</p></div></div>
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm text-body-gray">Browser notifications</span>
-                  <button type="button" onClick={() => void togglePush()} disabled={pushBusy || !pushNotificationsSupported()} className={`shrink-0 px-4 py-2 rounded-full font-semibold text-sm disabled:opacity-50 ${pushEnabled ? 'border border-primary text-primary hover:bg-primary/5' : 'bg-primary text-on-primary hover:bg-primary-container'}`}>{pushBusy ? 'Updating...' : pushEnabled ? 'Turn off' : 'Enable'}</button>
-                </div>
-              </div>
             </section>
 
             <section className="lg:col-span-7">

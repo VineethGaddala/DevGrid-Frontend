@@ -77,7 +77,7 @@ export default function ResourcePage() {
           {node && <p className="text-on-surface-variant mt-2">{node.technologies.join(' · ')}</p>}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
           <section className="flex flex-col gap-6 md:col-span-9">
             {isLoading ? (
               <div className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant flex items-center justify-center">Loading video…</div>

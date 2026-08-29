@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import Header from '../components/Header';
-import apiClient from '../utils/auth';
+import apiClient, { setAccessToken } from '../utils/auth';
 import type { Achievement, ProfileResponse,} from '../types/profile';
+import type { NotificationPreferences, NotificationsResponse } from '../types/peer';
+import { disablePushNotifications, enablePushNotifications, getPushEnabled, pushNotificationsSupported } from '../utils/pushNotifications';
 
 const requestProfile = (signal?: AbortSignal) =>
   apiClient.get<ProfileResponse>('/users/me/profile', { signal }).then((response) => response.data);
@@ -42,10 +44,24 @@ const getInitials = (name: string) => name
   .map((part) => part[0]?.toUpperCase())
   .join('') || 'DG';
 
+const minutesToTime = (minutes: number | null) => minutes === null ? '' : `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const timeToMinutes = (value: string) => {
+  if (!value) return null;
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+};
+
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [isLoadingSettings, setIsLoadingSettings] = useState(false);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,6 +90,69 @@ export default function ProfilePage() {
       })
       .catch((requestError: unknown) => setError(profileErrorMessage(requestError)))
       .finally(() => setIsLoading(false));
+  };
+
+  const openSettings = async () => {
+    setShowSettings((current) => !current);
+    if (showSettings || preferences) return;
+
+    setIsLoadingSettings(true);
+    try {
+      const [response, enabled] = await Promise.all([
+        apiClient.get<NotificationsResponse>('/notifications'),
+        getPushEnabled(),
+      ]);
+      setPreferences(response.data.preferences);
+      setPushEnabled(enabled);
+    } catch {
+      setSettingsMessage('Could not load notification settings.');
+    } finally {
+      setIsLoadingSettings(false);
+    }
+  };
+
+  const updatePreference = (key: keyof NotificationPreferences, value: boolean | number | null) => {
+    setPreferences((current) => current ? { ...current, [key]: value } : current);
+  };
+
+  const togglePush = async () => {
+    setIsSavingSettings(true);
+    try {
+      if (pushEnabled) await disablePushNotifications();
+      else await enablePushNotifications();
+      setPushEnabled(!pushEnabled);
+      if (preferences) setPreferences({ ...preferences, pushEnabled: !pushEnabled });
+      setSettingsMessage(`Browser notifications ${pushEnabled ? 'disabled' : 'enabled'}.`);
+    } catch (settingsError) {
+      setSettingsMessage(settingsError instanceof Error ? settingsError.message : 'Could not update browser notifications.');
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const saveNotificationSettings = async () => {
+    if (!preferences) return;
+    setIsSavingSettings(true);
+    try {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      const response = await apiClient.patch<NotificationPreferences>('/notifications/preferences', { ...preferences, timezone });
+      setPreferences(response.data);
+      setSettingsMessage('Notification preferences saved.');
+    } catch {
+      setSettingsMessage('Could not save notification preferences.');
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const logout = async () => {
+    setIsSavingSettings(true);
+    try {
+      await apiClient.post('/auth/logout');
+    } finally {
+      setAccessToken(null);
+      navigate('/login');
+    }
   };
 
   const achievements = useMemo(() => {
@@ -139,6 +218,9 @@ export default function ProfilePage() {
             <section className="relative overflow-hidden rounded-card bg-primary px-6 py-7 text-on-primary shadow-lg md:px-9 md:py-9">
               <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-white/10" />
               <div className="absolute -bottom-28 right-32 h-52 w-52 rounded-full bg-secondary-container/20" />
+              <button type="button" onClick={() => void openSettings()} aria-label="Open profile settings" className="absolute right-5 top-5 z-10 grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25">
+                <span className="material-symbols-outlined">settings</span>
+              </button>
               <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
                 <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
                   <div className="h-28 w-28 shrink-0 overflow-hidden rounded-full border-4 border-white/80 bg-white/15 shadow-xl">
@@ -177,6 +259,19 @@ export default function ProfilePage() {
                 </div>
               </div>
             </section>
+
+            {showSettings && (
+              <section className="rounded-card border border-outline-variant bg-surface-container-lowest p-6 shadow-sm md:p-7">
+                <div className="flex items-start justify-between gap-4"><div><p className="text-label-caps uppercase text-primary">Settings</p><h2 className="mt-2 text-xl font-bold text-heading-gray">Notifications & account</h2><p className="mt-1 text-sm text-body-gray">Manage how DevGrid contacts you and your current session.</p></div><button type="button" onClick={() => setShowSettings(false)} className="material-symbols-outlined rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low" aria-label="Close settings">close</button></div>
+                {settingsMessage && <div className="mt-5 rounded-xl bg-surface-container-low p-4 text-sm text-body-gray">{settingsMessage}</div>}
+                {isLoadingSettings || !preferences ? <div className="py-10 text-center text-body-gray">Loading settings...</div> : (
+                  <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                    <div className="space-y-5 rounded-2xl border border-outline-variant p-5"><h3 className="font-semibold text-heading-gray">Notifications</h3><div className="flex items-center justify-between gap-3 border-b border-outline-variant pb-4"><div><strong className="block text-sm">Browser push</strong><span className="text-xs text-body-gray">Important events only</span></div><button type="button" onClick={() => void togglePush()} disabled={isSavingSettings || !pushNotificationsSupported()} className="rounded-full border border-primary px-3 py-2 text-sm font-semibold text-primary disabled:opacity-50">{pushEnabled ? 'Disable' : 'Enable'}</button></div>{([['cheersPush', 'Cheers'], ['milestonesPush', 'Technology milestones']] as const).map(([key, label]) => <label key={key} className="flex items-center justify-between text-sm">{label}<input type="checkbox" checked={preferences[key]} onChange={(event) => updatePreference(key, event.target.checked)} /></label>)}<div className="border-t border-outline-variant pt-4"><span className="mb-2 block text-sm font-semibold">Quiet hours</span><div className="grid grid-cols-2 gap-3"><label className="text-xs text-body-gray">From<input type="time" value={minutesToTime(preferences.quietHoursStart)} onChange={(event) => updatePreference('quietHoursStart', timeToMinutes(event.target.value))} className="mt-1 w-full rounded-input" /></label><label className="text-xs text-body-gray">Until<input type="time" value={minutesToTime(preferences.quietHoursEnd)} onChange={(event) => updatePreference('quietHoursEnd', timeToMinutes(event.target.value))} className="mt-1 w-full rounded-input" /></label></div></div><button type="button" onClick={() => void saveNotificationSettings()} disabled={isSavingSettings} className="w-full rounded-input bg-primary px-4 py-2.5 font-semibold text-on-primary disabled:opacity-60">{isSavingSettings ? 'Saving...' : 'Save notification preferences'}</button></div>
+                    <div className="h-fit rounded-2xl border border-error/30 bg-error-container/30 p-5"><span className="material-symbols-outlined text-error">logout</span><h3 className="mt-3 font-semibold text-heading-gray">Sign out</h3><p className="mt-1 text-sm text-body-gray">End this session on this device.</p><button type="button" onClick={() => void logout()} disabled={isSavingSettings} className="mt-5 rounded-full border border-error px-4 py-2.5 text-sm font-semibold text-error hover:bg-error-container disabled:opacity-60">Log out</button></div>
+                  </div>
+                )}
+              </section>
+            )}
 
 
             <div className="grid gap-6">
