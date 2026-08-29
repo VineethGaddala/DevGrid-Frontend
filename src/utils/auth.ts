@@ -23,8 +23,11 @@ export const getAccessToken = (): string | null => {
   return localStorage.getItem(TOKEN_KEY);
 };
 
+const apiBaseUrl = import.meta.env.VITE_API_URL ?? '/api';
+
+
 const apiClient = axios.create({
-  baseURL: '/api', // Use the Vite proxy
+  baseURL: apiBaseUrl, // Use the Vite proxy
   withCredentials: true, // Important for sending httpOnly cookies (refresh token)
 });
 
@@ -134,10 +137,8 @@ apiClient.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      // Use a new, clean axios instance for the refresh request to avoid interceptor recursion.
-      // This is crucial to prevent the refresh call from being intercepted by itself.
-      const { data } = await axios.post('/api/auth/refresh', {}, {
-        withCredentials: true, // Ensure cookies (like the refresh token) are sent
+      const { data } = await axios.post(`${apiBaseUrl}/auth/refresh`, {}, {
+        withCredentials: true, 
       });
 
       setAccessToken(data.accessToken);
@@ -146,12 +147,10 @@ apiClient.interceptors.response.use(
       processQueue(null, data.accessToken);
       return apiClient(originalRequest);
     } catch (e: unknown) {
-      // Ensure we're dealing with an Error object for consistent error handling.
       const refreshError = e instanceof Error ? e : new Error('Unknown error during token refresh');
 
       processQueue(refreshError, null);
-      setAccessToken(null); // Logout user on refresh failure
-      // Optionally redirect to login page here
+      setAccessToken(null); 
       window.location.href = '/login'; 
       return Promise.reject(refreshError);
     } finally {
