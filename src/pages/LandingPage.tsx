@@ -1,5 +1,37 @@
 import { Link } from 'react-router-dom';
+import type { MouseEvent } from 'react';
 import { getAccessToken } from '../utils/auth';
+// import  DevGridLogo  from '../assets/DevGrid Design svg .svg';
+import  DevGridName  from '../assets/devgrid_name2_bg_null.svg';
+
+
+const scrollToSection = (event: MouseEvent<HTMLAnchorElement>, sectionId: string) => {
+  event.preventDefault();
+  const target = document.getElementById(sectionId);
+  if (!target) return;
+
+  const destination = target.getBoundingClientRect().top + window.scrollY - 76;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    window.scrollTo(0, destination);
+    return;
+  }
+
+  const start = window.scrollY;
+  const distance = destination - start;
+  const duration = 900;
+  const startedAt = performance.now();
+  const easeInOutCubic = (progress: number) => progress < 0.5
+    ? 4 * progress * progress * progress
+    : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+  const animate = (now: number) => {
+    const progress = Math.min((now - startedAt) / duration, 1);
+    window.scrollTo(0, start + distance * easeInOutCubic(progress));
+    if (progress < 1) requestAnimationFrame(animate);
+    else window.history.replaceState(null, '', `#${sectionId}`);
+  };
+  requestAnimationFrame(animate);
+};
 
 const roles = [
   { icon: 'data_object', title: 'Frontend Developer', skills: ['React', 'TypeScript', 'UI Systems'], tone: 'blue' },
@@ -22,15 +54,18 @@ export default function LandingPage() {
     <div className="landing-page">
       <header className="landing-nav">
         <div className="landing-shell landing-nav-inner">
-          <Link to="/" className="landing-brand" aria-label="DevGrid home">
-            <span className="landing-brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-            <span>Dev<span>Grid</span></span>
+          <Link to="/" className="auth-brand" aria-label="Back to DevGrid home">
+            <img
+              alt="DevGrid Logo"
+              className="h-8 w-24 object-contain rounded-md"
+              src={DevGridName}
+            />
           </Link>
 
           <nav className="landing-nav-links" aria-label="Main navigation">
-            <a href="#how-it-works">How it works</a>
-            <a href="#paths">Career paths</a>
-            <a href="#why-devgrid">Why DevGrid</a>
+            <a href="#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>How it works</a>
+            <a href="#paths" onClick={(event) => scrollToSection(event, 'paths')}>Career paths</a>
+            <a href="#why-devgrid" onClick={(event) => scrollToSection(event, 'why-devgrid')}>Why DevGrid</a>
           </nav>
 
           <div className="landing-nav-actions">
@@ -62,7 +97,7 @@ export default function LandingPage() {
                   {primaryLabel}
                   <span className="material-symbols-outlined" aria-hidden="true">arrow_outward</span>
                 </Link>
-                <a href="#paths" className="landing-text-link">
+                <a href="#paths" className="landing-text-link" onClick={(event) => scrollToSection(event, 'paths')}>
                   Explore career paths
                   <span className="material-symbols-outlined" aria-hidden="true">south</span>
                 </a>
