@@ -234,7 +234,7 @@ export default function Home() {
         <section className="flex flex-col space-y-6 pt-4 pb-8">
           <div className="text-center">
             <h1 className="text-headline-h2 text-heading-gray max-w-sm mx-auto">
-              Explore Interested IT Roles
+              Start Exploring Tech Careers
             </h1>
             <p className="text-body text-body-gray max-w-md mx-auto mt-2">
               Discover the perfect career path tailored to your skills and interests in the tech industry.

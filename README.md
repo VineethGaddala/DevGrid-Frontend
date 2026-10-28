@@ -43,7 +43,7 @@ npm run worker
 - Career paths: browse roles, choose a path, view ordered learning nodes, and open resources.
 - Assessments: complete fullscreen protected EASY, MEDIUM, and ADVANCED stages for published video-resource assessments.
 - Community: role-wide peer leaderboard, activity feed, cheers, and alumni view.
-- Notifications: in-app inbox, quiet hours, cheer and milestone preferences, and optional browser push.
+- Notifications: in-app inbox, cheer and milestone preferences, and optional browser push.
 - Profile: personal, learning, and community summaries.
 - Administration: role and path CMS pages plus transcript upload, AI question-bank review, and assessment publishing.
 

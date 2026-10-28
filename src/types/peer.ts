@@ -58,9 +58,6 @@ export interface NotificationPreferences {
   pushEnabled: boolean;
   cheersPush: boolean;
   milestonesPush: boolean;
-  quietHoursStart: number | null;
-  quietHoursEnd: number | null;
-  timezone: string;
 }
 
 export interface DevGridNotification {
