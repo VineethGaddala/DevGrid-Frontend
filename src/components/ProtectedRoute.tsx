@@ -1,12 +1,11 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { getAccessToken } from '../utils/auth';
+import { getAccessToken, isTokenExpired } from '../utils/auth';
 import type { RouteGuardProps } from '../types/authTypes';
 
 const ProtectedRoute: React.FC<RouteGuardProps> = ({ children }) => {
   const token = getAccessToken();
-
-  if (!token) {
+  if (isTokenExpired(token)) {
     return <Navigate to="/" replace />;
   }
 
