@@ -7,6 +7,7 @@ import type { LearningNode, LearningResource } from '../../types/learningPath';
 import apiClient from '../../utils/auth';
 
 const newId = () => crypto.randomUUID();
+type SharedLearningNode = LearningNode & { usedByPathIds: string[] };
 
 export default function PathFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +22,8 @@ export default function PathFormPage() {
   const [roleId, setRoleId] = useState('');
   const [nodes, setNodes] = useState<LearningNode[]>([]);
   const [roles, setRoles] = useState<AdminRoleOption[]>([]);
+  const [sharedNodes, setSharedNodes] = useState<SharedLearningNode[]>([]);
+  const [selectedSharedNodeId, setSelectedSharedNodeId] = useState('');
   const [isLoading, setIsLoading] = useState(isEditing);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +41,16 @@ export default function PathFormPage() {
       setNodes(data.technologiesJson);
     }).catch(() => setError('Could not load the path.')).finally(() => setIsLoading(false));
   }, [id]);
+
+  useEffect(() => {
+    if (!roleId) {
+      setSharedNodes([]);
+      return;
+    }
+    void apiClient.get<SharedLearningNode[]>('/admin/paths/learning-nodes', { params: { roleId } })
+      .then(({ data }) => setSharedNodes(data))
+      .catch(() => setError('Could not load the shared learning-node library.'));
+  }, [roleId]);
 
   const updateNode = (nodeIndex: number, update: Partial<LearningNode>) => {
     setNodes((current) => current.map((node, index) => index === nodeIndex ? { ...node, ...update } : node));
@@ -124,8 +137,29 @@ export default function PathFormPage() {
           <section className="space-y-5">
             <div>
               <h2 className="text-lg font-semibold">Learning nodes</h2>
-              <p className="text-sm text-on-surface-variant">Each node can teach multiple technologies and has one primary video.</p>
+              <p className="text-sm text-on-surface-variant">Nodes are shared by paths under this role. Editing a reused node updates every path using it.</p>
             </div>
+            {roleId && sharedNodes.filter((node) => !nodes.some((current) => current.id === node.id)).length > 0 && (
+              <div className="flex flex-wrap items-end gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-4">
+                <label className="flex-1 text-sm font-medium">Add an existing node
+                  <select value={selectedSharedNodeId} onChange={(event) => setSelectedSharedNodeId(event.target.value)} className="mt-1 block w-full rounded-md border-gray-300">
+                    <option value="" disabled>Select a reusable node</option>
+                    {sharedNodes.filter((node) => !nodes.some((current) => current.id === node.id)).map((node) => (
+                      <option key={node.id} value={node.id}>{node.title}{node.usedByPathIds.length ? ` (${node.usedByPathIds.length} path${node.usedByPathIds.length === 1 ? '' : 's'})` : ''}</option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" onClick={() => {
+                  const selected = sharedNodes.find((node) => node.id === selectedSharedNodeId);
+                  if (!selected) return;
+                  setNodes((current) => [...current, {
+                    id: selected.id, order: current.length + 1, title: selected.title, icon: selected.icon,
+                    technologies: selected.technologies, resources: selected.resources,
+                  }]);
+                  setSelectedSharedNodeId('');
+                }} className="rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary">Reuse node</button>
+              </div>
+            )}
             {nodes.map((node, nodeIndex) => (
               <div key={node.id} className="p-5 border border-outline-variant rounded-xl space-y-4 bg-surface-container-lowest">
                 <div className="flex justify-between">
