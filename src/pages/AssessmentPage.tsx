@@ -31,6 +31,7 @@ export default function AssessmentPage() {
   const [assessmentStatus, setAssessmentStatus] = useState<AssessmentStatus | null>(null);
   const [stage, setStage] = useState<AssessmentStage | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [integrityFailure, setIntegrityFailure] = useState<{ difficulty: string; retryAvailableAt: string | null } | null>(null);
   const [integrityWarning, setIntegrityWarning] = useState(false);
@@ -198,6 +199,7 @@ export default function AssessmentPage() {
       lastCountableEventAtRef.current = 0;
       setStage(data);
       setAnswers({});
+      setCurrentQuestionIndex(0);
       setIntegrityWarning(data.integrityViolationCount > 0);
     } catch (requestError) {
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
@@ -287,25 +289,39 @@ export default function AssessmentPage() {
               <p className="text-on-surface-variant mt-2">Answer all {stage.totalQuestions} questions. You need {stage.requiredCorrect} correct.</p>
               <p className="mt-2 text-sm font-semibold text-error">Integrity interruptions: {stage.integrityViolationCount}/2</p>
             </div>
-            {stage.questions.map((question, questionIndex) => (
-              <fieldset key={question.id} disabled={integrityWarning} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 space-y-4">
-                <legend className="px-2 font-semibold">Question {questionIndex + 1}</legend>
+            {(() => {
+              const question = stage.questions[currentQuestionIndex];
+              if (!question) return null;
+              const selectedOptionId = answers[question.id];
+              return <fieldset disabled={integrityWarning} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 space-y-4">
+                <legend className="px-2 font-semibold">Question {currentQuestionIndex + 1} of {stage.totalQuestions}</legend>
                 <p>{question.prompt}</p>
                 {question.codeSnippet && <pre className="overflow-x-auto rounded-lg bg-inverse-surface text-inverse-on-surface p-4 text-sm"><code>{question.codeSnippet}</code></pre>}
                 <div className="space-y-2">
                   {question.options.map((option) => (
                     <label key={option.id} className="flex gap-3 items-start rounded-lg border border-outline-variant p-3 cursor-pointer hover:bg-surface-container-low">
-                      <input type="radio" name={question.id} value={option.id} checked={answers[question.id] === option.id} onChange={() => setAnswers((current) => ({ ...current, [question.id]: option.id }))} />
+                      <input type="radio" name={question.id} value={option.id} checked={selectedOptionId === option.id} onChange={() => setAnswers((current) => ({ ...current, [question.id]: option.id }))} />
                       <span className="whitespace-pre-wrap">{option.text}</span>
                     </label>
                   ))}
                 </div>
-              </fieldset>
-            ))}
+              </fieldset>;
+            })()}
             {error && <p className="rounded-lg bg-error-container text-on-error-container p-4">{error}</p>}
-            <button onClick={() => void submit()} disabled={isSubmitting || integrityWarning || Object.keys(answers).length !== stage.questions.length} className="w-full px-6 py-3 rounded-input bg-primary text-on-primary font-semibold disabled:opacity-50">
-              {isSubmitting ? 'Submitting…' : 'Submit assessment'}
-            </button>
+            <div className="flex justify-between gap-3">
+              <button onClick={() => setCurrentQuestionIndex((index) => Math.max(0, index - 1))} disabled={currentQuestionIndex === 0 || isSubmitting || integrityWarning} className="px-6 py-3 rounded-input border border-primary text-primary font-semibold disabled:opacity-50">
+                Previous
+              </button>
+              {currentQuestionIndex < stage.questions.length - 1 ? (
+                <button onClick={() => setCurrentQuestionIndex((index) => Math.min(stage.questions.length - 1, index + 1))} disabled={!answers[stage.questions[currentQuestionIndex]?.id] || isSubmitting || integrityWarning} className="px-6 py-3 rounded-input bg-primary text-on-primary font-semibold disabled:opacity-50">
+                  Next question
+                </button>
+              ) : (
+                <button onClick={() => void submit()} disabled={isSubmitting || integrityWarning || Object.keys(answers).length !== stage.questions.length} className="px-6 py-3 rounded-input bg-primary text-on-primary font-semibold disabled:opacity-50">
+                  {isSubmitting ? 'Submitting…' : 'Submit assessment'}
+                </button>
+              )}
+            </div>
           </section>
         ) : assessmentId ? (
           <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-8 space-y-6">

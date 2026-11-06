@@ -24,17 +24,16 @@ const getYouTubeVideoId = (url: string | null): string | null => {
   }
 
   return videoId;
-};
+}; 
 
-const VideoCard: React.FC<VideoCardProps> = ({ nodeId, nodeTitle, videoUrl, isLocked, isActive, userTechRole }) => {
+const VideoCard: React.FC<VideoCardProps> = ({ nodeId, nodeTitle, videoUrl, isLocked, isActive }) => {
   const navigate = useNavigate();
   const youtubeVideoId = getYouTubeVideoId(videoUrl);
   const thumbnailUrl = youtubeVideoId ? `https://i.ytimg.com/vi/${youtubeVideoId}/hqdefault.jpg` : null;
 
   const handleClick = () => {
-    if (!userTechRole || isLocked) return;
-    const roleSlug = userTechRole.toLowerCase().replace(/\s+/g, '-');
-    navigate(`/resources/${roleSlug}/${encodeURIComponent(nodeId)}`);
+    if (isLocked) return;
+    navigate(`/resources/${encodeURIComponent(nodeId)}`); 
   };
 
   return (
@@ -91,10 +90,10 @@ export default function Home() {
   }, []);
   const [userState, setUserState] = useState(initialUserState);
 
-  const user = useMemo(() => {
-    const token = getAccessToken();
-    return decodeToken(token);
-  }, []);
+  // const user = useMemo(() => {
+  //   const token = getAccessToken();
+  //   return decodeToken(token);
+  // }, []);
 
   const [availablePaths, setAvailablePaths] = useState<RoleTeaser[]>([]);
   const [isLoadingPaths, setIsLoadingPaths] = useState(userState === 'NEW_USER');
@@ -232,20 +231,19 @@ export default function Home() {
         
       {userState === 'NEW_USER' && (
         <section className="flex flex-col space-y-6 pt-4 pb-8">
-          <div className="text-center">
-            <h1 className="text-headline-h2 text-heading-gray max-w-sm mx-auto">
-              Start Exploring Tech Careers
+          <div className="text-center mt-6">
+            <h1 className="text-headline-h2 text-heading-gray my-6">
+              Explore Tech Roles. Find Your Fit.
             </h1>
             <p className="text-body text-body-gray max-w-md mx-auto mt-2">
-              Discover the perfect career path tailored to your skills and interests in the tech industry.
+              Explore → Compare → Decide
             </p>
             <div className="mt-6">
               <Link
                 to="/roles"
                 className="inline-flex items-center gap-1 bg-primary hover:bg-primary/90 text-on-primary font-body text-body font-semibold py-3 px-8 rounded-full shadow-sm transition-colors duration-200 active:scale-95"
               >
-                Choose your role
-                <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                View Roles
               </Link>
             </div>
           </div>
@@ -355,7 +353,6 @@ export default function Home() {
                         videoUrl={primaryVideo?.url || null}
                         isLocked={tech.status === 'LOCKED'}
                         isActive={tech.status === 'ACTIVE'}
-                        userTechRole={user?.techRole}
                       />
                     );
                   })}

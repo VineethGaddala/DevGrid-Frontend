@@ -40,9 +40,9 @@ const roles = [
 ];
 
 const steps = [
-  { number: '01', icon: 'explore', title: 'Choose your direction', copy: 'Compare real tech roles and find one that fits your interests, not the latest hype.' },
-  { number: '02', icon: 'route', title: 'Follow a clear path', copy: 'Learn in the right order with focused resources, milestones, and zero curriculum guesswork.' },
-  { number: '03', icon: 'verified', title: 'Prove what you know', copy: 'Complete source-based assessments and turn every finished topic into visible progress.' },
+  { number: '01', icon: 'explore', title: 'Understand the roles', copy: 'See what different IT careers involve, the skills they use, and where each role can take you.' },
+  { number: '02', icon: 'compare_arrows', title: 'Compare your options', copy: 'Weigh specializations by salary range, companies hiring, and market demand before you choose.' },
+  { number: '03', icon: 'route', title: 'Learn with direction', copy: 'Follow an ordered path with curated resources, clear milestones, progress tracking, and a community learning toward similar goals.' },
 ];
 
 export default function LandingPage() {
@@ -86,11 +86,11 @@ export default function LandingPage() {
             <div className="landing-hero-copy">
               <div className="landing-eyebrow">
                 <span><i /></span>
-                Career roadmaps that actually lead somewhere
+                Career clarity, from first question to first milestone
               </div>
-              <h1>Stop guessing.<br />Start becoming.</h1>
+              <h1 className="text-xl">Get top-tier learning experience</h1>
               <p className="landing-hero-lede">
-                Pick the tech role you want. Get a clear, structured learning path. Build the skills that move you from curious to career-ready.
+                Explore IT roles. Compare specializations by salary, hiring companies, and demand. Then follow a structured learning path with resources, progress, and peers beside you.
               </p>
               <div className="landing-hero-actions">
                 <Link to={primaryHref} className="landing-button landing-button-primary">
@@ -98,7 +98,7 @@ export default function LandingPage() {
                   <span className="material-symbols-outlined" aria-hidden="true">arrow_outward</span>
                 </Link>
                 <a href="#paths" className="landing-text-link" onClick={(event) => scrollToSection(event, 'paths')}>
-                  Explore career paths
+                  Explore roles and paths
                   <span className="material-symbols-outlined" aria-hidden="true">south</span>
                 </a>
               </div>
@@ -106,7 +106,7 @@ export default function LandingPage() {
                 <div className="landing-avatars" aria-hidden="true">
                   <span>AK</span><span>JR</span><span>SM</span><span>+</span>
                 </div>
-                <p><strong>Built for ambitious learners</strong><br />from first step to first role</p>
+                <p><strong>Built for students finding their way into tech</strong><br />clear choices, steady progress</p>
               </div>
             </div>
 
@@ -118,7 +118,7 @@ export default function LandingPage() {
               <div className="path-preview">
                 <div className="path-preview-topbar">
                   <div><span /><span /><span /></div>
-                  <p>My learning path</p>
+                  <p>A sample learning path</p>
                   <span className="material-symbols-outlined" aria-hidden="true">more_horiz</span>
                 </div>
                 <div className="path-preview-body">
@@ -133,7 +133,7 @@ export default function LandingPage() {
                   <div className="path-nodes">
                     <div className="path-node completed">
                       <span className="path-node-icon material-symbols-outlined">check</span>
-                      <div><small>FOUNDATIONS</small><strong>HTML &amp; semantic web</strong><p>6 lessons · Completed</p></div>
+                      <div><small>FOUNDATIONS</small><strong>HTML &amp; semantic web</strong><p>6 lessons complete</p></div>
                       <span className="material-symbols-outlined path-node-end">verified</span>
                     </div>
                     <div className="path-node active">
@@ -159,7 +159,7 @@ export default function LandingPage() {
 
         <section className="landing-signal-strip" aria-label="DevGrid benefits">
           <div className="landing-shell">
-            <p>One platform. Every step forward.</p>
+            <p>From career awareness to real progress.</p>
             <div className="landing-signals">
               <span><i className="material-symbols-outlined">route</i>Structured roadmaps</span>
               <span><i className="material-symbols-outlined">smart_display</i>Curated resources</span>
@@ -172,8 +172,8 @@ export default function LandingPage() {
         <section className="landing-section landing-how" id="how-it-works">
           <div className="landing-shell">
             <div className="landing-section-heading">
-              <div><span className="landing-kicker">A better way to learn</span><h2>From “where do I start?”<br />to “look what I built.”</h2></div>
-              <p>DevGrid turns an overwhelming career change into a sequence of clear, achievable next steps.</p>
+              <div><span className="landing-kicker">A clear sequence</span><h2>Understand the work.<br />Choose your path.</h2></div>
+              <p>DevGrid takes you from exploring the field to learning with purpose, one decision and milestone at a time.</p>
             </div>
             <div className="landing-steps">
               {steps.map((step) => (
@@ -191,14 +191,14 @@ export default function LandingPage() {
         <section className="landing-section landing-paths" id="paths">
           <div className="landing-shell">
             <div className="landing-section-heading landing-section-heading-light">
-              <div><span className="landing-kicker">Find your lane</span><h2>Choose a destination.<br />We’ll map the route.</h2></div>
-              <p>Explore role-specific tracks designed around the skills employers expect and the order you actually need them.</p>
+              <div><span className="landing-kicker">Make an informed choice</span><h2>Know the role.<br />Compare the paths.</h2></div>
+              <p>Explore what each specialization teaches and compare practical details like salary range, hiring firms, and market demand before choosing a direction.</p>
             </div>
             <div className="landing-role-grid">
               {roles.map((role) => (
                 <article key={role.title} className={`landing-role-card landing-role-${role.tone}`}>
                   <div className="landing-role-icon"><span className="material-symbols-outlined">{role.icon}</span></div>
-                  <p className="landing-role-label">CAREER PATH</p>
+                  <p className="landing-role-label">ROLE EXAMPLE</p>
                   <h3>{role.title}</h3>
                   <div className="landing-role-skills">{role.skills.map(skill => <span key={skill}>{skill}</span>)}</div>
                   <Link to={isSignedIn ? '/roles' : '/signup'} aria-label={`Explore ${role.title} path`}>
@@ -209,7 +209,7 @@ export default function LandingPage() {
             </div>
             <div className="landing-paths-footnote">
               <span className="material-symbols-outlined">add_circle</span>
-              More career paths are added as the tech landscape evolves.
+              Choose with context, then follow a path built around the skills that matter.
             </div>
           </div>
         </section>
@@ -217,21 +217,21 @@ export default function LandingPage() {
         <section className="landing-section landing-why" id="why-devgrid">
           <div className="landing-shell landing-why-grid">
             <div className="landing-quote-panel">
-              <div className="landing-quote-mark">“</div>
-              <blockquote>Learning more isn’t the goal. Becoming capable is.</blockquote>
-              <p>DevGrid keeps every video, assessment, and milestone connected to the role you’re working toward.</p>
+              <div className="landing-quote-mark">&ldquo;</div>
+              <blockquote>A clear path into tech should not depend on where you study.</blockquote>
+              <p>DevGrid brings career context, structured learning, and shared progress into one digital environment.</p>
               <div className="landing-mini-path" aria-hidden="true">
                 <span className="done">1</span><i /><span className="done">2</span><i /><span className="current">3</span><i /><span>4</span>
               </div>
             </div>
             <div className="landing-why-copy">
-              <span className="landing-kicker">Progress you can feel</span>
-              <h2>Less tab-hopping.<br />More forward motion.</h2>
-              <p>Random tutorials create random results. DevGrid gives every learning session a purpose—and always shows you what comes next.</p>
+              <span className="landing-kicker">Built for more students</span>
+              <h2>A stronger start,<br />wherever you study.</h2>
+              <p>Students deserve more than scattered tutorials and guesswork. DevGrid is building a connected learning environment with the guidance, structure, and peer momentum that help turn ambition into progress.</p>
               <ul>
-                <li><span className="material-symbols-outlined">check</span><div><strong>Stay focused</strong><p>One prioritized path instead of a hundred open tabs.</p></div></li>
-                <li><span className="material-symbols-outlined">check</span><div><strong>Learn actively</strong><p>Assessments turn passive watching into real understanding.</p></div></li>
-                <li><span className="material-symbols-outlined">check</span><div><strong>Grow together</strong><p>Connect with peers learning toward the same role.</p></div></li>
+                <li><span className="material-symbols-outlined">check</span><div><strong>See the possibilities</strong><p>Understand the roles and specializations available in tech.</p></div></li>
+                <li><span className="material-symbols-outlined">check</span><div><strong>Know what to learn next</strong><p>Move through an ordered curriculum with clear milestones.</p></div></li>
+                <li><span className="material-symbols-outlined">check</span><div><strong>Make progress together</strong><p>Track your growth and connect with learners on a similar path.</p></div></li>
               </ul>
             </div>
           </div>
@@ -241,10 +241,10 @@ export default function LandingPage() {
           <div className="landing-shell landing-cta-inner">
             <div>
               <span className="landing-kicker">Your next chapter starts here</span>
-              <h2>Ready to stop<br />wondering what’s next?</h2>
+              <h2>Start with a role.<br />Build toward it.</h2>
             </div>
             <div className="landing-cta-action">
-              <p>Choose your role. Get your roadmap. Make today count.</p>
+              <p>Explore the work, compare your options, and take the first step on a structured path.</p>
               <Link to={primaryHref} className="landing-button landing-button-white">
                 {primaryLabel}<span className="material-symbols-outlined">arrow_outward</span>
               </Link>
@@ -260,9 +260,9 @@ export default function LandingPage() {
             <span className="landing-brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
             <span>Dev<span>Grid</span></span>
           </div>
-          <p>Career clarity for the next generation of tech talent.</p>
+          <p>Career clarity and structured learning, wherever you study.</p>
           <div><Link to="/login">Log in</Link><Link to="/signup">Create account</Link></div>
-          <small>© {new Date().getFullYear()} DevGrid</small>
+          <small>&copy; {new Date().getFullYear()} DevGrid</small>
         </div>
       </footer>
     </div>

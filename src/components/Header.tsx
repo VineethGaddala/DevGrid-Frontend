@@ -32,7 +32,7 @@ export default function Header() {
       {/* Top Header (Mobile and Desktop) */}
       <header className="fixed top-0 w-full bg-surface dark:bg-surface-dark shadow-sm border-b border-outline-variant dark:border-outline z-50">
         <div className="flex items-center px-gutter-mobile md:px-6 h-14 w-full justify-between max-w-container-max ">
-          <Link to="/" className="flex items-center gap-1 px-2">
+          <Link to="/home" className="flex items-center gap-1 px-2">
             <img
                 alt="DevGrid Logo"
                 className="h-8 w-6 object-contain rounded-md"

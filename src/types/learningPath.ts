@@ -1,5 +1,3 @@
-import type { DecodedTokenPayload } from './authTypes';
-
 export type ResourceKind = 'VIDEO' | 'ARTICLE' | 'DOCUMENTATION';
 export type ProgressStatus = 'LOCKED' | 'ACTIVE' | 'COMPLETED';
 export type PathNodeStatus = 'completed' | 'active' | 'locked';
@@ -38,7 +36,6 @@ export interface PathNodeData {
 export interface PathNodeProps {
   node: PathNodeData;
   isFirstActive: boolean;
-  user: DecodedTokenPayload | null;
 }
 
 export interface VideoCardProps {
@@ -48,5 +45,4 @@ export interface VideoCardProps {
   videoUrl: string | null;
   isLocked: boolean;
   isActive: boolean;
-  userTechRole?: string | null;
 }

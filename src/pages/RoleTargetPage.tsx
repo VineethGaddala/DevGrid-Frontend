@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import apiClient, { setAccessToken } from '../utils/auth';
@@ -68,7 +68,9 @@ const RoleCard: React.FC<RoleStackCardProps> = ({ role, onSelect, isLoading }) =
           disabled={!role.availability || isLoading}
           onClick={() => role.availability && onSelect(role.id)}
         >
-          {isLoading ? 'Selecting...' : (role.availability ? `Select ${role.title.split(' ')[0]}` : 'Coming soon...')}
+          {isLoading ? 'Selecting...' : role.availability
+            ? `Select ${role.title.split(' ')[0]}`
+            : role.hasLearningNodes ? 'Coming soon...' : 'Coming soon...'}
         </button>
       </div>
   );
@@ -81,6 +83,10 @@ const FullStackRolesPage: React.FC = () => {
   const [isFetching, setIsFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   useEffect(() => {
     const fetchPaths = async () => {
       try {
@@ -90,7 +96,8 @@ const FullStackRolesPage: React.FC = () => {
         setRoleStacks(response.data.map((path: RoleTargetPath) => ({
           ...path,
           techStack: Array.isArray(path.technologiesJson) ? path.technologiesJson.flatMap((node) => node.technologies ?? [node.title]).join(', ') : '',
-          availability: true,
+          availability: path.role?.availability === true && path.technologiesJson.length > 0,
+          hasLearningNodes: path.technologiesJson.length > 0,
         })));
       } catch (err: unknown) {
         setError(err instanceof AxiosError ? err.response?.data?.message || err.message : 'Failed to fetch role paths.');
@@ -126,7 +133,7 @@ const FullStackRolesPage: React.FC = () => {
 
   return (
     <>
-      {/* Global styles for Material Symbols */}
+      {/* Global styles for Material Symbols select */}
       <style>{`
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
@@ -138,7 +145,7 @@ const FullStackRolesPage: React.FC = () => {
         <main className="pt-20 md:pt-24 px-gutter-mobile md:px-gutter-desktop max-w-container-max mx-auto">
           <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-[#3979e7] px-6 py-8 text-on-primary shadow-lg md:px-9 md:py-10">
             <div className="absolute -right-12 -top-20 h-56 w-56 rounded-full bg-white/10" />
-            <div className="relative max-w-2xl"><p className="text-xs font-bold uppercase tracking-[0.16em] text-white/75">Choose your path</p><h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">Full Stack Developer</h1><p className="mt-3 text-sm leading-6 text-white/85 md:text-base">Choose the specialization that best fits your career goals. Every path gives you a focused set of technologies to master.</p></div>
+            <div className="relative max-w-2xl"><p className="text-xs font-bold uppercase tracking-[0.16em] text-white/75">Choose Specialization</p><h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">Full Stack Developer</h1><p className="mt-3 text-sm leading-6 text-white/85 md:text-base">Choose the specialization that best fits your career goals. Every path gives you a focused set of technologies to master.</p></div>
           </section>
 
           <div className="mt-8 mb-6"><p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Available learning paths</p><h2 className="mt-1 text-2xl font-semibold text-heading-gray">Pick a specialization</h2></div>

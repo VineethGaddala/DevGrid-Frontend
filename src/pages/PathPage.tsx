@@ -6,7 +6,7 @@ import apiClient, {getAccessToken, decodeToken} from '../utils/auth';
 import type { PathNodeData, PathNodeProps, ProgressNode } from '../types/learningPath';
 import PathProgressTracker from '../components/PathProgressTracker';
 
-const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
+const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive }) => {
   const isCompleted = node.status === 'completed';
   const isActive = node.status === 'active';
   const isClickable = isCompleted || isActive;
@@ -15,11 +15,7 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive, user }) => {
 
   const handleNodeClick = () => {
     if (isClickable) {
-      const userTechRole = user?.techRole?.toLowerCase().replace(/\s+/g, '-');
-      // Ensure userTechRole is a string before navigating
-      if (userTechRole) {
-        navigate(`/resources/${userTechRole}/${encodeURIComponent(node.id)}`);
-      }
+      navigate(`/resources/${encodeURIComponent(node.id)}`); 
     }
   };
 
@@ -146,7 +142,6 @@ const PathPage: React.FC = () => {
   const completedNodes = pathNodes.filter((node) => node.status === 'completed').length;
   const firstActiveNodeIndex = pathNodes.findIndex(node => node.status === 'active');
   const activeNode = pathNodes[firstActiveNodeIndex];
-  const roleSlug = user?.techRole?.toLowerCase().replace(/\s+/g, '-');
 
   return (
     <>
@@ -165,7 +160,7 @@ const PathPage: React.FC = () => {
         ) : (
           <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
             <div className="space-y-6">
-              {activeNode && roleSlug && (
+              {activeNode && (
                 <section className="rounded-3xl border border-primary/25 bg-primary-fixed/35 p-5 sm:p-6">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Up next</p>
                   <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -173,7 +168,7 @@ const PathPage: React.FC = () => {
                       <h2 className="text-2xl font-semibold text-heading-gray">{activeNode.title}</h2>
                       <p className="mt-1 text-sm text-body-gray">Your next lesson is ready when you are.</p>
                     </div>
-                    <button type="button" onClick={() => navigate(`/resources/${roleSlug}/${encodeURIComponent(activeNode.id)}`)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-sm transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                    <button type="button" onClick={() => navigate(`/resources/${encodeURIComponent(activeNode.id)}`)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-sm transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                       Continue <span className="material-symbols-outlined text-lg">play_arrow</span>
                     </button>
                   </div>
@@ -189,7 +184,7 @@ const PathPage: React.FC = () => {
                   <span className="text-sm text-body-gray">{completedNodes} of {pathNodes.length} complete</span>
                 </div>
                 <div className="relative space-y-3 before:absolute before:bottom-8 before:left-6 before:top-8 before:w-px before:bg-surface-variant">
-                  {pathNodes.map((node, index) => <PathNode key={node.id} node={node} isFirstActive={index === firstActiveNodeIndex} user={user} />)}
+                  {pathNodes.map((node, index) => <PathNode key={node.id} node={node} isFirstActive={index === firstActiveNodeIndex} />)}
                 </div>
               </section>
             </div>

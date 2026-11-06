@@ -77,6 +77,10 @@ const router = createBrowserRouter([
         element: <ProtectedRoute><ResourcePage /></ProtectedRoute>,
       },
       {
+        path: '/resources/:nodeId',
+        element: <ProtectedRoute><ResourcePage /></ProtectedRoute>,
+      },
+      {
         path: '/assessments/:nodeId/:resourceId',
         element: <ProtectedRoute><AssessmentPage /></ProtectedRoute>,
       },

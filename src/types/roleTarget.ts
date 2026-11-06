@@ -10,6 +10,7 @@ export interface RoleTargetPath {
   employers: string[];
   fresherDemand: number;
   technologiesJson: Array<Pick<LearningNode, 'title' | 'technologies'>>;
+  role: { availability: boolean };
 }
 
 export interface RoleStack {
@@ -21,6 +22,7 @@ export interface RoleStack {
   employers: string[];
   fresherDemand: number;
   availability: boolean;
+  hasLearningNodes: boolean;
   techStack: string;
 }
 
