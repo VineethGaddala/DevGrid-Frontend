@@ -5,13 +5,12 @@ import { getAccessToken, decodeToken } from '../utils/auth';
 import type { RouteGuardProps } from '../types/authTypes';
 
 const AdminRoute: React.FC<RouteGuardProps> = ({ children }) => {
-  const user = useMemo(() => {
+  const { token, user } = useMemo(() => {
     const token = getAccessToken();
-    return decodeToken(token);
+    return { token, user: decodeToken(token) };
   }, []);
 
-  if (!user) {
-    // Unauthenticated visitors return to the public landing page.
+  if (!user || !token) {
     return <Navigate to="/" replace />;
   }
 

@@ -14,16 +14,39 @@ export const setAccessToken = (token: string | null) => {
   } else {
     localStorage.removeItem(TOKEN_KEY);
   }
+  window.dispatchEvent(new Event('devgrid:access-token-changed'));
 };
 
 /**
  * Retrieves the access token from localStorage.
  */
 export const getAccessToken = (): string | null => {
-  return localStorage.getItem(TOKEN_KEY);
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token && isTokenExpired(token)) {
+    localStorage.removeItem(TOKEN_KEY);
+    return null;
+  }
+  return token;
 };
 
 const apiBaseUrl = import.meta.env.VITE_API_URL ?? '/api';
+
+let refreshPromise: Promise<string> | null = null;
+
+export const refreshAccessToken = (): Promise<string> => {
+  if (!refreshPromise) {
+    refreshPromise = axios.post(`${apiBaseUrl}/auth/refresh`, {}, { withCredentials: true })
+      .then(({ data }) => {
+        if (typeof data.accessToken !== 'string' || !data.accessToken) {
+          throw new Error('Refresh response did not include an access token.');
+        }
+        setAccessToken(data.accessToken);
+        return data.accessToken as string;
+      })
+      .finally(() => { refreshPromise = null; });
+  }
+  return refreshPromise;
+};
 
 
 const apiClient = axios.create({
@@ -137,14 +160,10 @@ apiClient.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      const { data } = await axios.post(`${apiBaseUrl}/auth/refresh`, {}, {
-        withCredentials: true, 
-      });
-
-      setAccessToken(data.accessToken);
-      apiClient.defaults.headers.common['Authorization'] = 'Bearer ' + data.accessToken;
-      originalRequest.headers['Authorization'] = 'Bearer ' + data.accessToken;
-      processQueue(null, data.accessToken);
+      const newAccessToken = await refreshAccessToken();
+      apiClient.defaults.headers.common['Authorization'] = 'Bearer ' + newAccessToken;
+      originalRequest.headers['Authorization'] = 'Bearer ' + newAccessToken;
+      processQueue(null, newAccessToken);
       return apiClient(originalRequest);
     } catch (e: unknown) {
       const refreshError = e instanceof Error ? e : new Error('Unknown error during token refresh');

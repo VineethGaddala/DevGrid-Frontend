@@ -1,6 +1,8 @@
 // import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider, Outlet } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { decodeToken, getAccessToken, isTokenExpired, refreshAccessToken, setAccessToken } from './utils/auth';
 
 import './styles/index.css';
 
@@ -34,6 +36,48 @@ import AssessmentPage from './pages/AssessmentPage';
  * This is inspired by your desired structure for future scalability.
  */
 export const AppLayout = () => {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let timer: number | undefined;
+    let active = true;
+
+    const scheduleRefresh = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      const token = getAccessToken();
+      const payload = decodeToken(token);
+      if (!token || !payload?.exp) return;
+
+      // Refresh one minute before expiry so active pages do not wait for a 401.
+      const delay = Math.max(0, payload.exp * 1000 - Date.now() - 60_000);
+      timer = window.setTimeout(() => {
+        void refreshAccessToken()
+          .then(() => { if (active) scheduleRefresh(); })
+          .catch(() => {
+            if (!active) return;
+            const currentToken = getAccessToken();
+            if (!currentToken || isTokenExpired(currentToken)) {
+              setAccessToken(null);
+              navigate('/', { replace: true });
+              return;
+            }
+            // Retry while the current access token remains valid; a transient
+            // refresh failure should not end the session early.
+            timer = window.setTimeout(scheduleRefresh, Math.min(15_000, Math.max(1_000, decodeToken(currentToken)!.exp * 1000 - Date.now())));
+          });
+      }, delay);
+    };
+
+    const onTokenChanged = () => scheduleRefresh();
+    window.addEventListener('devgrid:access-token-changed', onTokenChanged);
+    scheduleRefresh();
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+      window.removeEventListener('devgrid:access-token-changed', onTokenChanged);
+    };
+  }, [navigate]);
+
   return (
     <Outlet />
   );

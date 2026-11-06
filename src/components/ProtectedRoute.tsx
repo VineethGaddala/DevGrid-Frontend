@@ -7,11 +7,9 @@ const ProtectedRoute: React.FC<RouteGuardProps> = ({ children }) => {
   const token = getAccessToken();
 
   if (!token) {
-    // Unauthenticated visitors return to the public landing page.
     return <Navigate to="/" replace />;
   }
 
-  // If token is valid, render the children components.
   return children;
 };
 
