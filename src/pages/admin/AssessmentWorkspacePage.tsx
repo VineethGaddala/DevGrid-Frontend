@@ -198,7 +198,7 @@ export default function AssessmentWorkspacePage() {
     <>
       <Header />
       <main className="max-w-6xl mx-auto px-6 py-20 space-y-6">
-        <div><h1 className="text-headline-h2">Assessment workspace</h1><p className="text-on-surface-variant">{workspace?.path.title}</p></div>
+        <div><h1 className="text-headline-h2">Assessment workspace</h1><p className="text-on-surface-variant">{workspace?.path.title}</p><p className="mt-2 text-sm text-on-surface-variant">Assessment transcripts and question banks are shared with every path that reuses the same learning node resource.</p></div>
         {message && <p className="rounded-lg bg-surface-container-low p-4">{message}</p>}
         {workspace?.nodes.map((node) => (
           <section key={node.id} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 space-y-4">
