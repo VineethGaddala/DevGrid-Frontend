@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../utils/auth';
 import { subscribeToProgressUpdates } from '../utils/progressSync';
 import type { LearningNode, VideoCardProps } from '../types/learningPath';
+import type { PathProjectSummary } from '../types/project';
 import type { RoleTeaser } from '../types/roleTypes';
 import PathProgressTracker from '../components/PathProgressTracker';
 
@@ -100,6 +101,7 @@ export default function Home() {
   const [pathError, setPathError] = useState<string | null>(null);
 
   const [technologies, setTechnologies] = useState<LearningNode[]>([]);
+  const [projects, setProjects] = useState<PathProjectSummary[]>([]);
   const [pathTitle, setPathTitle] = useState('Your Learning Path');
   const [isLoadingPath, setIsLoadingPath] = useState(
     userState !== 'NEW_USER' && userState !== undefined && userState !== null,
@@ -138,6 +140,7 @@ export default function Home() {
     });
     return {
       technologies: (response.data.technologiesJson as LearningNode[]) || [],
+      projects: (response.data.projects as PathProjectSummary[]) || [],
       title: response.data.title as string | undefined,
     };
   }, [userState]);
@@ -156,6 +159,7 @@ export default function Home() {
       .then((path) => {
         if (!active || !path) return;
         setTechnologies(path.technologies);
+        setProjects(path.projects);
         if (path.title) setPathTitle(path.title);
         setPathProgressError(null);
       })
@@ -173,6 +177,7 @@ export default function Home() {
         .then((path) => {
           if (!active || !path) return;
           setTechnologies(path.technologies);
+          setProjects(path.projects);
           if (path.title) setPathTitle(path.title);
         })
         .catch((requestError: unknown) => {
@@ -206,6 +211,9 @@ export default function Home() {
   const learningSectionTitle = hasCompletedLesson ? 'Continue Learning' : 'Start Learning';
 
   const videoCards = [activeTech, ...nextLockedTechs].filter((tech): tech is LearningNode => Boolean(tech));
+  const activeProject = projects.find((project) =>
+    project.status === 'CHANGES_REQUESTED' || project.status === 'NOT_SUBMITTED'
+  ) ?? null;
   const [isOpeningPath, setIsOpeningPath] = useState(false);
   const navigate = useNavigate();
 
@@ -361,6 +369,27 @@ export default function Home() {
                 <div className="rounded-2xl border border-dashed border-outline-variant bg-surface-container-lowest px-5 py-10 text-center text-body-gray">No videos available yet.</div>
               )}
             </section>
+
+            {activeProject && (
+              <section className="rounded-3xl border border-primary/25 bg-surface-container-lowest p-5 sm:p-6 shadow-sm">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
+                      {activeProject.status === 'CHANGES_REQUESTED' ? 'Action Needed · Changes Requested' : 'Active Project Milestone'}
+                    </p>
+                    <h2 className="text-xl font-semibold text-heading-gray">{activeProject.title}</h2>
+                    <p className="text-sm text-body-gray">{activeProject.description}</p>
+                  </div>
+                  <Link
+                    to={`/projects/${activeProject.projectId}`}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary shadow-sm hover:bg-primary-container"
+                  >
+                    {activeProject.status === 'CHANGES_REQUESTED' ? 'Review Feedback & Resubmit' : 'Open Project'}
+                    <span className="material-symbols-outlined text-base">arrow_forward</span>
+                  </Link>
+                </div>
+              </section>
+            )}
         </>
         )}
       </main>

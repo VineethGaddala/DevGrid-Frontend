@@ -17,6 +17,11 @@ export const navItems: NavItem[] = [
     icon: 'map',
   },
   {
+    label: 'Projects',
+    href: '/projects',
+    icon: 'code_blocks',
+  },
+  {
     label: 'Peers',
     href: '/peers',
     icon: 'groups',

@@ -29,6 +29,24 @@ const AdminDashboardPage: React.FC = () => {
             </div>
             <p className="text-base text-body-gray">Create, update, and organize learning paths, including technologies and resources.</p>
           </Link>
+
+          {/* Projects Management Card */}
+          <Link to="/admin/projects" className="block p-6 bg-surface-container-lowest rounded-xl shadow-sm border border-surface-variant hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-center mb-4">
+              <span className="material-symbols-outlined text-primary text-4xl mr-4">code_blocks</span>
+              <h2 className="text-2xl font-semibold text-heading-gray">Manage Projects</h2>
+            </div>
+            <p className="text-base text-body-gray">Create and configure FS-0 and FS-1 projects, requirements, evaluation rubrics, and pilot flags.</p>
+          </Link>
+
+          {/* Project Submissions Card */}
+          <Link to="/admin/projects/submissions" className="block p-6 bg-surface-container-lowest rounded-xl shadow-sm border border-surface-variant hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-center mb-4">
+              <span className="material-symbols-outlined text-primary text-4xl mr-4">assignment_turned_in</span>
+              <h2 className="text-2xl font-semibold text-heading-gray">Project Submissions</h2>
+            </div>
+            <p className="text-base text-body-gray">Review student repository submissions, request revisions, and approve project milestones.</p>
+          </Link>
         </div>
       </div>
     </>

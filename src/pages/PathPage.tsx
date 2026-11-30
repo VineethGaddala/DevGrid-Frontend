@@ -4,6 +4,7 @@ import { useNavigate, Link} from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import apiClient, {getAccessToken, decodeToken} from '../utils/auth';
 import type { PathNodeData, PathNodeProps, ProgressNode } from '../types/learningPath';
+import { PROJECT_STATUS_META, STAGE_LABELS, type PathProjectSummary } from '../types/project';
 import PathProgressTracker from '../components/PathProgressTracker';
 
 const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive }) => {
@@ -64,9 +65,52 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive }) => {
   );
 };
 
+const PathProjectMilestone: React.FC<{ project: PathProjectSummary }> = ({ project }) => {
+  const statusMeta = PROJECT_STATUS_META[project.status];
+  const isLocked = project.status === 'LOCKED';
+  return (
+    <div className="ml-16 mb-3 rounded-2xl border border-primary/20 bg-surface-container-low p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="material-symbols-outlined text-lg text-primary">code_blocks</span>
+          <span className="text-xs font-bold uppercase tracking-[0.1em] text-primary">
+            {project.stage.replace('_', '-')} Project
+          </span>
+          {project.isProgressionRequirement && (
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+              Required to advance
+            </span>
+          )}
+        </div>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}>
+          {statusMeta.label}
+        </span>
+      </div>
+      <div className="mt-2 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h4 className="text-base font-semibold text-heading-gray">{project.title}</h4>
+          <p className="mt-0.5 text-xs text-body-gray line-clamp-2">{project.description}</p>
+        </div>
+        <Link
+          to={`/projects/${project.projectId}`}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+            isLocked
+              ? 'border border-outline-variant bg-surface text-on-surface-variant'
+              : 'bg-primary text-on-primary hover:bg-primary-container'
+          }`}
+        >
+          {isLocked ? 'View requirements' : project.status === 'APPROVED' ? 'View submission' : 'Open project'}
+          <span className="material-symbols-outlined text-sm">arrow_forward</span>
+        </Link>
+      </div>
+    </div>
+  );
+};
+
 const PathPage: React.FC = () => {
 
   const [pathNodes, setPathNodes] = useState<PathNodeData[]>([]);
+  const [pathProjects, setPathProjects] = useState<PathProjectSummary[]>([]);
   const [pathTitle, setPathTitle] = useState("Your Learning Path");
   const [completionPercentage, setCompletionPercentage] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -91,6 +135,7 @@ const PathPage: React.FC = () => {
 
           if (pathData && pathData.technologiesJson) {
             setPathTitle(pathData.title);
+            setPathProjects((pathData.projects ?? []) as PathProjectSummary[]);
 
             const nodesData = pathData.technologiesJson as ProgressNode[];
 
@@ -184,19 +229,86 @@ const PathPage: React.FC = () => {
                   <span className="text-sm text-body-gray">{completedNodes} of {pathNodes.length} complete</span>
                 </div>
                 <div className="relative space-y-3 before:absolute before:bottom-8 before:left-6 before:top-8 before:w-px before:bg-surface-variant">
-                  {pathNodes.map((node, index) => <PathNode key={node.id} node={node} isFirstActive={index === firstActiveNodeIndex} />)}
+                  {pathNodes.map((node, index) => {
+                    const nodeProjects = pathProjects.filter((project) => project.nodeId === node.id);
+                    return (
+                      <div key={node.id}>
+                        <PathNode node={node} isFirstActive={index === firstActiveNodeIndex} />
+                        {nodeProjects.map((project) => (
+                          <PathProjectMilestone key={project.pathProjectId} project={project} />
+                        ))}
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
+
+              {pathProjects.some((project) => project.nodeId === null) && (
+                <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-6 space-y-4">
+                  <div className="flex items-end justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Capstone Milestones</p>
+                      <h2 className="mt-1 text-2xl font-semibold text-heading-gray">Stage Projects</h2>
+                    </div>
+                    <Link to="/projects" className="text-sm font-semibold text-primary hover:underline">
+                      All projects
+                    </Link>
+                  </div>
+                  <div className="space-y-3">
+                    {pathProjects
+                      .filter((project) => project.nodeId === null)
+                      .map((project) => {
+                        const statusMeta = PROJECT_STATUS_META[project.status];
+                        return (
+                          <div key={project.pathProjectId} className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
+                                  {STAGE_LABELS[project.stage]}
+                                </span>
+                                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}>
+                                  {statusMeta.label}
+                                </span>
+                              </div>
+                              <h3 className="text-lg font-semibold text-heading-gray">{project.title}</h3>
+                              <p className="text-sm text-body-gray">{project.description}</p>
+                            </div>
+                            <Link
+                              to={`/projects/${project.projectId}`}
+                              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-container"
+                            >
+                              {project.status === 'LOCKED' ? 'View details' : 'Open project'}
+                              <span className="material-symbols-outlined text-base">arrow_forward</span>
+                            </Link>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </section>
+              )}
             </div>
 
             <aside className="h-fit rounded-3xl border border-outline-variant bg-surface-container-low p-5 lg:sticky lg:top-20">
               <span className="material-symbols-outlined text-3xl text-primary">tips_and_updates</span>
               <h2 className="mt-3 text-lg font-semibold text-heading-gray">Keep your streak alive</h2>
-              <p className="mt-2 text-sm leading-6 text-body-gray">Finish the current lesson and pass its assessment to unlock your next milestone.</p>
+              <p className="mt-2 text-sm leading-6 text-body-gray">Finish lessons and required projects to unlock your next milestone.</p>
               <div className="mt-5 border-t border-outline-variant pt-4 text-sm">
                 <div className="flex items-center justify-between"><span className="text-body-gray">Lessons completed</span><strong className="text-heading-gray">{completedNodes}</strong></div>
                 <div className="mt-3 flex items-center justify-between"><span className="text-body-gray">Lessons remaining</span><strong className="text-heading-gray">{Math.max(pathNodes.length - completedNodes, 0)}</strong></div>
+                {pathProjects.length > 0 && (
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-body-gray">Projects approved</span>
+                    <strong className="text-heading-gray">
+                      {pathProjects.filter((project) => project.status === 'APPROVED').length}/{pathProjects.length}
+                    </strong>
+                  </div>
+                )}
               </div>
+              {pathProjects.length > 0 && (
+                <Link to="/projects" className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/10">
+                  Open Projects Hub
+                </Link>
+              )}
             </aside>
           </div>
         )}

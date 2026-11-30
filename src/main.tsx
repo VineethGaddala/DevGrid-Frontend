@@ -21,6 +21,10 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage'; // Import the
 import AdminPathsPage from './pages/admin/AdminPathsPage';
 import PathFormPage from './pages/admin/PathFormPage';
 import AssessmentWorkspacePage from './pages/admin/AssessmentWorkspacePage';
+import AdminProjectsPage from './pages/admin/AdminProjectsPage';
+import ProjectFormPage from './pages/admin/ProjectFormPage';
+import AdminPathProjectsPage from './pages/admin/AdminPathProjectsPage';
+import AdminSubmissionsPage from './pages/admin/AdminSubmissionsPage';
 
 // --- Route Protection ---
 import ProtectedRoute from './components/ProtectedRoute';
@@ -30,6 +34,8 @@ import NotificationsPage from './pages/NotificationsPage';
 import AlumniPage from './pages/AlumniPage';
 import ProfilePage from './pages/ProfilePage';
 import AssessmentPage from './pages/AssessmentPage';
+import ProjectsPage from './pages/ProjectsPage';
+import ProjectDetailPage from './pages/ProjectDetailPage';
 
 /**
  * Top-level layout to wrap the app with global providers (if any).
@@ -117,6 +123,14 @@ const router = createBrowserRouter([
         element: <ProtectedRoute><PathPage /></ProtectedRoute>,
       },
       {
+        path: '/projects',
+        element: <ProtectedRoute><ProjectsPage /></ProtectedRoute>,
+      },
+      {
+        path: '/projects/:projectId',
+        element: <ProtectedRoute><ProjectDetailPage /></ProtectedRoute>,
+      },
+      {
         path: '/resources/:role/:nodeId',
         element: <ProtectedRoute><ResourcePage /></ProtectedRoute>,
       },
@@ -174,7 +188,12 @@ const router = createBrowserRouter([
             element: <PathFormPage />
           },
           { path: 'paths/:id/edit', element: <PathFormPage /> },
-          { path: 'paths/:pathId/assessments', element: <AssessmentWorkspacePage /> }
+          { path: 'paths/:pathId/assessments', element: <AssessmentWorkspacePage /> },
+          { path: 'paths/:pathId/projects', element: <AdminPathProjectsPage /> },
+          { path: 'projects', element: <AdminProjectsPage /> },
+          { path: 'projects/new', element: <ProjectFormPage /> },
+          { path: 'projects/:id/edit', element: <ProjectFormPage /> },
+          { path: 'projects/submissions', element: <AdminSubmissionsPage /> }
         ]
       }
     ],

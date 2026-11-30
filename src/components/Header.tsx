@@ -16,9 +16,15 @@ export default function Header() {
 
   const isAdmin = user?.role === 'ADMIN';
 
-  let displayNavItems = navItems.filter((item) =>
-    item.href !== '/peers' || (user?.role === 'STUDENT' && user.state !== 'NEW_USER')
-  );
+  let displayNavItems = navItems.filter((item) => {
+    if (item.href === '/peers') {
+      return user?.role === 'STUDENT' && user.state !== 'NEW_USER';
+    }
+    if (item.href === '/projects') {
+      return user?.state !== 'NEW_USER';
+    }
+    return true;
+  });
 
 
   if (isAdmin) {

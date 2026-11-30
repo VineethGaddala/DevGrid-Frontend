@@ -58,11 +58,12 @@ export interface NotificationPreferences {
   pushEnabled: boolean;
   cheersPush: boolean;
   milestonesPush: boolean;
+  projectsPush?: boolean;
 }
 
 export interface DevGridNotification {
   id: string;
-  type: 'CHEER' | 'MILESTONE';
+  type: 'CHEER' | 'MILESTONE' | 'PROJECT';
   title: string;
   body: string;
   targetUrl: string | null;

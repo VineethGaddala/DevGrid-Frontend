@@ -32,6 +32,11 @@ export interface ProfileResponse {
       completedAt: string | null;
       order: number;
     }>;
+    projects?: {
+      approved: number;
+      total: number;
+      activeProjectTitle: string | null;
+    };
   } | null;
   community: {
     status: 'LEARNER' | 'ALUMNI';
