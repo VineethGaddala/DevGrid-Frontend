@@ -1,8 +1,9 @@
-import React, { useMemo, useEffect, useState } from 'react';
+import React, { useCallback, useMemo, useEffect, useState } from 'react';
 import Header from '../components/Header'; // Assuming Header is a shared component
 import { useNavigate, Link} from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import apiClient, {getAccessToken, decodeToken} from '../utils/auth';
+import { subscribeToProgressUpdates } from '../utils/progressSync';
 import type { PathNodeData, PathNodeProps, ProgressNode } from '../types/learningPath';
 import { PROJECT_STATUS_META, STAGE_LABELS, type PathProjectSummary } from '../types/project';
 import PathProgressTracker from '../components/PathProgressTracker';
@@ -69,39 +70,53 @@ const PathProjectMilestone: React.FC<{ project: PathProjectSummary }> = ({ proje
   const statusMeta = PROJECT_STATUS_META[project.status];
   const isLocked = project.status === 'LOCKED';
   return (
-    <div className="ml-16 mb-3 rounded-2xl border border-primary/20 bg-surface-container-low p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="material-symbols-outlined text-lg text-primary">code_blocks</span>
-          <span className="text-xs font-bold uppercase tracking-[0.1em] text-primary">
-            {project.stage.replace('_', '-')} Project
+    <div className="relative grid w-full grid-cols-[3rem_1fr] gap-4 items-start">
+      <div className="relative z-10 flex justify-center pt-3">
+        <div className={`grid h-9 w-9 place-items-center rounded-xl border ${
+          project.status === 'APPROVED'
+            ? 'border-primary bg-primary text-on-primary'
+            : isLocked
+              ? 'border-surface-variant bg-surface-container text-outline'
+              : 'border-primary/40 bg-primary-fixed text-primary'
+        }`}>
+          <span className="material-symbols-outlined text-[18px]">
+            {project.status === 'APPROVED' ? 'check' : 'code_blocks'}
           </span>
-          {project.isProgressionRequirement && (
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-              Required to advance
-            </span>
-          )}
         </div>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}>
-          {statusMeta.label}
-        </span>
       </div>
-      <div className="mt-2 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h4 className="text-base font-semibold text-heading-gray">{project.title}</h4>
-          <p className="mt-0.5 text-xs text-body-gray line-clamp-2">{project.description}</p>
+      <div className="mb-1 rounded-2xl border border-primary/20 bg-surface-container-low p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-[0.1em] text-primary">
+              {project.stage.replace('_', '-')} Project
+            </span>
+            {project.isProgressionRequirement && (
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                Required to advance
+              </span>
+            )}
+          </div>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}>
+            {statusMeta.label}
+          </span>
         </div>
-        <Link
-          to={`/projects/${project.projectId}`}
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-            isLocked
-              ? 'border border-outline-variant bg-surface text-on-surface-variant'
-              : 'bg-primary text-on-primary hover:bg-primary-container'
-          }`}
-        >
-          {isLocked ? 'View requirements' : project.status === 'APPROVED' ? 'View submission' : 'Open project'}
-          <span className="material-symbols-outlined text-sm">arrow_forward</span>
-        </Link>
+        <div className="mt-2 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h4 className="text-base font-semibold text-heading-gray">{project.title}</h4>
+            <p className="mt-0.5 text-xs text-body-gray line-clamp-2">{project.description}</p>
+          </div>
+          <Link
+            to={`/projects/${project.projectId}`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+              isLocked
+                ? 'border border-outline-variant bg-surface text-on-surface-variant'
+                : 'bg-primary text-on-primary hover:bg-primary-container'
+            }`}
+          >
+            {isLocked ? 'View requirements' : project.status === 'APPROVED' ? 'View submission' : 'Open project'}
+            <span className="material-symbols-outlined text-sm">arrow_forward</span>
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -121,68 +136,96 @@ const PathPage: React.FC = () => {
     return decodeToken(token);
   }, []); // Decode token only on initial render
 
+  const requestPath = useCallback(async () => {
+    if (!user || user.state === 'NEW_USER') {
+      throw new Error('Your learning path is not properly configured. Please try selecting your role again.');
+    }
+
+    const response = await apiClient.get('/users/me/path', {
+      params: { progressVersion: Date.now() },
+    });
+    const pathData = response.data;
+    if (!pathData || !pathData.technologiesJson) {
+      throw new Error('Could not find the learning path details.');
+    }
+
+    const nodesData = pathData.technologiesJson as ProgressNode[];
+    const completedCount = nodesData.filter((node) => node.status === 'COMPLETED').length;
+    const totalCount = nodesData.length;
+
+    const nodes: PathNodeData[] = nodesData.map((node: ProgressNode, index: number) => {
+      let description: string | undefined;
+      if (node.status === 'COMPLETED') {
+        description = 'Completed';
+      } else if (node.status === 'ACTIVE') {
+        description = 'Start here';
+      }
+
+      return {
+        id: node.id,
+        title: node.title,
+        status: node.status === 'COMPLETED' ? 'completed' : node.status === 'ACTIVE' ? 'active' : 'locked',
+        icon: node.icon,
+        position: index % 2 === 0 ? 'left' : 'right',
+        description,
+      };
+    });
+
+    return {
+      title: pathData.title as string,
+      projects: (pathData.projects ?? []) as PathProjectSummary[],
+      completionPercentage: totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0,
+      nodes,
+    };
+  }, [user]);
+
   useEffect(() => {
-    const fetchPathData = async () => {
-      setIsLoading(true);
-      setError(null);
+    let active = true;
 
-      try {
-        // Any user past onboarding (the backend serves the active path regardless of state)
-        if (user && user.state !== 'NEW_USER') {
-          // NEW: Fetch the combined path and progress data from one endpoint
-          const response = await apiClient.get('/users/me/path');
-          const pathData = response.data;
-
-          if (pathData && pathData.technologiesJson) {
-            setPathTitle(pathData.title);
-            setPathProjects((pathData.projects ?? []) as PathProjectSummary[]);
-
-            const nodesData = pathData.technologiesJson as ProgressNode[];
-
-            const completedCount = nodesData.filter((node) => node.status === 'COMPLETED').length;
-            const totalCount = nodesData.length;
-            setCompletionPercentage(totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0);
-
-            const nodes: PathNodeData[] = nodesData.map((node: ProgressNode, index: number) => {
-              let description: string | undefined;
-              if (node.status === 'COMPLETED') {
-                description = 'Completed';
-              } else if (node.status === 'ACTIVE') {
-                description = 'Start here';
-              }
-              
-              return {
-                id: node.id,
-                title: node.title,
-                status: node.status === 'COMPLETED' ? 'completed' : node.status === 'ACTIVE' ? 'active' : 'locked',
-                icon: node.icon,
-                position: index % 2 === 0 ? 'left' : 'right',
-                description: description,
-              };
-            });
-
-            setPathNodes(nodes);
-          } else {
-            setError("Could not find the learning path details.");
-          }
-        } else {
-            // NEW_USER or missing/decoded user: there is no active path to load yet.
-            setError("Your learning path is not properly configured. Please try selecting your role again.");
-        }
-      } catch (err: unknown) {
-        console.error("Failed to fetch path data:", err);
-        if (isAxiosError(err)) {
-            setError(err.response?.data?.message || "An error occurred while fetching your learning path.");
-        } else {
-            setError("An unexpected error occurred.");
-        }
-      } finally {
-        setIsLoading(false);
+    const applyError = (err: unknown) => {
+      if (!active) return;
+      console.error('Failed to fetch path data:', err);
+      if (isAxiosError(err)) {
+        setError(err.response?.data?.message || 'An error occurred while fetching your learning path.');
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('An unexpected error occurred.');
       }
     };
 
-    fetchPathData();
-  }, [user]); // Re-fetch only when user object changes
+    const syncFromServer = () => {
+      void requestPath()
+        .then((result) => {
+          if (!active) return;
+          setPathTitle(result.title);
+          setPathProjects(result.projects);
+          setCompletionPercentage(result.completionPercentage);
+          setPathNodes(result.nodes);
+          setError(null);
+        })
+        .catch(applyError)
+        .finally(() => {
+          if (active) setIsLoading(false);
+        });
+    };
+
+    syncFromServer();
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') syncFromServer();
+    };
+
+    const unsubscribe = subscribeToProgressUpdates(syncFromServer);
+    window.addEventListener('focus', syncFromServer);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      active = false;
+      unsubscribe();
+      window.removeEventListener('focus', syncFromServer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [requestPath]);
 
   const completedNodes = pathNodes.filter((node) => node.status === 'completed').length;
   const firstActiveNodeIndex = pathNodes.findIndex(node => node.status === 'active');
@@ -232,7 +275,7 @@ const PathPage: React.FC = () => {
                   {pathNodes.map((node, index) => {
                     const nodeProjects = pathProjects.filter((project) => project.nodeId === node.id);
                     return (
-                      <div key={node.id}>
+                      <div key={node.id} className="space-y-2">
                         <PathNode node={node} isFirstActive={index === firstActiveNodeIndex} />
                         {nodeProjects.map((project) => (
                           <PathProjectMilestone key={project.pathProjectId} project={project} />

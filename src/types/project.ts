@@ -231,6 +231,16 @@ export interface AdminSubmissionRow {
   };
 }
 
+export interface PaginatedResponse<T> {
+  items: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 export const STAGE_LABELS: Record<ProjectStage, string> = {
   FS_0: 'FS-0 · Full-Stack Core',
   FS_1: 'FS-1 · Early-Stage Startup Engineer',

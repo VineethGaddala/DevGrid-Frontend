@@ -39,6 +39,7 @@ export default function ProjectDetailPage() {
   const [notes, setNotes] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showUpdateForm, setShowUpdateForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
@@ -102,6 +103,7 @@ export default function ProjectDetailPage() {
         },
       );
       setNotes('');
+      setShowUpdateForm(false);
       setSubmitSuccess(`Submission v${data.submission.version} recorded (${data.submission.status.replace(/_/g, ' ')}).`);
       notifyProgressUpdated(detail?.project.title ?? 'Project', null);
       await loadDetail();
@@ -117,7 +119,9 @@ export default function ProjectDetailPage() {
   const progressStatus = detail?.progress.status ?? 'LOCKED';
   const statusMeta = PROJECT_STATUS_META[progressStatus];
   const latestSubmission = detail?.submissions[0] ?? null;
-  const canSubmit = detail !== null && ['NOT_SUBMITTED', 'CHANGES_REQUESTED', 'SUBMITTED', 'RESUBMITTED'].includes(progressStatus);
+  const isPendingReview = progressStatus === 'SUBMITTED' || progressStatus === 'RESUBMITTED';
+  const canSubmitDirectly = progressStatus === 'NOT_SUBMITTED' || progressStatus === 'CHANGES_REQUESTED';
+  const canSubmit = detail !== null && (canSubmitDirectly || (isPendingReview && showUpdateForm));
 
   return (
     <div className="min-h-screen bg-background text-on-surface font-body antialiased pb-24 md:pb-12">
@@ -267,6 +271,21 @@ export default function ProjectDetailPage() {
                     </div>
                   )}
 
+                  {isPendingReview && (
+                    <div className="rounded-xl bg-surface-container-low p-4 text-sm text-body-gray space-y-3">
+                      <p>
+                        Submission v{latestSubmission?.version} is awaiting administrator review. You can submit a revised version after review feedback, or update it now if you need to correct a link.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowUpdateForm((current) => !current)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-3.5 py-1.5 text-xs font-semibold text-heading-gray hover:bg-surface-container"
+                      >
+                        {showUpdateForm ? 'Cancel update' : 'Update submission'}
+                      </button>
+                    </div>
+                  )}
+
                   {progressStatus === 'APPROVED' && (
                     <div className="rounded-xl bg-secondary-container/50 p-4 text-sm text-on-secondary-container space-y-1">
                       <strong>Project Approved</strong>
@@ -329,9 +348,11 @@ export default function ProjectDetailPage() {
                       >
                         {isSubmitting
                           ? 'Validating & submitting...'
-                          : detail.submissions.length > 0
-                            ? 'Submit New Version'
-                            : 'Submit Project'}
+                          : isPendingReview
+                            ? 'Update Submission'
+                            : detail.submissions.length > 0
+                              ? 'Submit New Version'
+                              : 'Submit Project'}
                       </button>
                     </form>
                   )}

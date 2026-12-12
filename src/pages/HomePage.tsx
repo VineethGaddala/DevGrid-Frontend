@@ -30,7 +30,7 @@ const getYouTubeVideoId = (url: string | null): string | null => {
 const VideoCard: React.FC<VideoCardProps> = ({ nodeId, nodeTitle, videoUrl, isLocked, isActive }) => {
   const navigate = useNavigate();
   const youtubeVideoId = getYouTubeVideoId(videoUrl);
-  const thumbnailUrl = youtubeVideoId ? `https://i.ytimg.com/vi/${youtubeVideoId}/hqdefault.jpg` : null;
+  const thumbnailUrl = youtubeVideoId ? `https://i.ytimg.com/vi/${youtubeVideoId}/mqdefault.jpg` : null;
 
   const handleClick = () => {
     if (isLocked) return;
@@ -40,19 +40,19 @@ const VideoCard: React.FC<VideoCardProps> = ({ nodeId, nodeTitle, videoUrl, isLo
   return (
     <button
       type="button"
-      disabled={isLocked}
+      disabled={isLocked} 
       onClick={handleClick}
       className={`group min-w-[290px] md:min-w-0 md:w-[46%] md:flex-none text-left bg-surface-container-lowest rounded-2xl border overflow-hidden flex flex-col snap-center snap-always transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         isLocked
           ? 'border-surface-variant opacity-75 cursor-not-allowed'
-          : 'border-outline-variant shadow-sm hover:-translate-y-1 hover:shadow-lg cursor-pointer'
+          : 'border-outline-variant shadow-sm  hover:shadow-lg cursor-pointer'
       }`}
     >
-      <div className=" bg-surface-container relative overflow-hidden">
-        {thumbnailUrl ? (
-          <img className="w-full object-cover transition-transform duration-500 group-hover:scale-105" src={thumbnailUrl} alt="" />
+      <div className="aspect-video w-full bg-surface-container relative overflow-hidden">
+        {thumbnailUrl ? ( 
+          <img className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-103" src={thumbnailUrl} alt="" />
         ) : videoUrl ? (
-          <img className="w-full object-cover transition-transform duration-500 group-hover:scale-105" src={videoUrl} alt="" />
+          <img className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-103" src={videoUrl} alt="" />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-surface-container">
             <span className="material-symbols-outlined text-4xl text-outline">{isLocked ? 'lock' : 'play_circle'}</span>
@@ -61,11 +61,11 @@ const VideoCard: React.FC<VideoCardProps> = ({ nodeId, nodeTitle, videoUrl, isLo
         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-transparent" />
         {!isLocked ? (
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className=" material-symbols-outlined grid h-12 w-12 py-3 text-center rounded-full bg-white/95 text-3xl text-primary shadow-lg transition-transform group-hover:scale-110">play_arrow</span>
+            <span className=" material-symbols-outlined grid h-12 w-12 py-3 text-center rounded-full bg-white/95 text-3xl text-primary shadow-lg transition-transform group-hover:scale-105">play_arrow</span>
           </div>
         ):(
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className=" material-symbols-outlined grid h-12 w-12 py-3 text-center rounded-full bg-white/95 text-3xl text-primary shadow-lg transition-transform group-hover:scale-110">lock</span>
+            <span className=" material-symbols-outlined grid h-12 w-12 py-3 text-center rounded-full bg-white/95 text-3xl text-primary shadow-lg transition-transform group-hover:scale-105">lock</span>
           </div>
 
         )}
@@ -340,7 +340,7 @@ export default function Home() {
                   </p>
                 </div>
                 <Link to="/path" className="hidden shrink-0 items-center gap-1 rounded-full border border-primary px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 sm:flex">
-                  View path <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                  View Full Path <span className="material-symbols-outlined text-sm">arrow_forward</span>
                 </Link>
               </div>
 

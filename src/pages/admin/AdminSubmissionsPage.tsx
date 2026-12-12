@@ -2,25 +2,57 @@ import { useCallback, useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Link } from 'react-router-dom';
 import Header from '../../components/Header';
-import type { AdminSubmissionRow, ProjectSubmissionStatus } from '../../types/project';
+import type { AdminProject, AdminSubmissionRow, PaginatedResponse, ProjectSubmissionStatus } from '../../types/project';
+import type { AdminPath } from '../../types/admin';
 import apiClient from '../../utils/auth';
 
 export default function AdminSubmissionsPage() {
   const [submissions, setSubmissions] = useState<AdminSubmissionRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<'' | ProjectSubmissionStatus>('');
+  const [projectFilter, setProjectFilter] = useState('');
+  const [pathFilter, setPathFilter] = useState('');
+  const [projects, setProjects] = useState<Array<{ id: string; title: string }>>([]);
+  const [paths, setPaths] = useState<Array<{ id: string; title: string }>>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      apiClient.get<PaginatedResponse<AdminProject>>('/admin/projects', { params: { limit: 100 } }),
+      apiClient.get<AdminPath[]>('/admin/paths'),
+    ])
+      .then(([projectsResponse, pathsResponse]) => {
+        if (!active) return;
+        setProjects(projectsResponse.data.items.map((item) => ({ id: item.id, title: item.title })));
+        setPaths(pathsResponse.data.map((item) => ({ id: item.id, title: item.title })));
+      })
+      .catch(() => {
+        // Non-blocking: submission list still works if filter metadata fails to load.
+      });
+    return () => { active = false; };
+  }, []);
+
   const loadSubmissions = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const { data } = await apiClient.get<AdminSubmissionRow[]>('/admin/projects/submissions', {
-        params: statusFilter ? { status: statusFilter } : undefined,
+      const { data } = await apiClient.get<PaginatedResponse<AdminSubmissionRow>>('/admin/projects/submissions', {
+        params: {
+          page,
+          ...(statusFilter ? { status: statusFilter } : {}),
+          ...(projectFilter ? { projectId: projectFilter } : {}),
+          ...(pathFilter ? { pathId: pathFilter } : {}),
+        },
       });
-      setSubmissions(data);
+      setSubmissions(data.items);
+      setTotalPages(Math.max(1, data.pagination.totalPages));
+      setTotal(data.pagination.total);
     } catch (requestError: unknown) {
       setError(isAxiosError(requestError)
         ? requestError.response?.data?.message ?? 'Could not load project submissions.'
@@ -28,16 +60,23 @@ export default function AdminSubmissionsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter]);
+  }, [page, pathFilter, projectFilter, statusFilter]);
 
   useEffect(() => {
     let active = true;
-    void apiClient.get<AdminSubmissionRow[]>('/admin/projects/submissions', {
-      params: statusFilter ? { status: statusFilter } : undefined,
+    void apiClient.get<PaginatedResponse<AdminSubmissionRow>>('/admin/projects/submissions', {
+      params: {
+        page,
+        ...(statusFilter ? { status: statusFilter } : {}),
+        ...(projectFilter ? { projectId: projectFilter } : {}),
+        ...(pathFilter ? { pathId: pathFilter } : {}),
+      },
     })
       .then(({ data }) => {
         if (!active) return;
-        setSubmissions(data);
+        setSubmissions(data.items);
+        setTotalPages(Math.max(1, data.pagination.totalPages));
+        setTotal(data.pagination.total);
         setError(null);
       })
       .catch((requestError: unknown) => {
@@ -50,7 +89,7 @@ export default function AdminSubmissionsPage() {
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [statusFilter]);
+  }, [page, pathFilter, projectFilter, statusFilter]);
 
   const submitReview = async (submissionId: string, decision: 'UNDER_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED') => {
     setBusyId(submissionId);
@@ -79,18 +118,49 @@ export default function AdminSubmissionsPage() {
             <Link to="/admin" className="text-sm font-semibold text-primary hover:underline">← Admin Dashboard</Link>
             <h1 className="mt-1 font-headline-h2 text-headline-h2 text-heading-gray">Project Submissions</h1>
           </div>
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as '' | ProjectSubmissionStatus)}
-            className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
-          >
-            <option value="">All submission statuses</option>
-            <option value="SUBMITTED">Submitted</option>
-            <option value="RESUBMITTED">Resubmitted</option>
-            <option value="UNDER_REVIEW">Under Review</option>
-            <option value="CHANGES_REQUESTED">Changes Requested</option>
-            <option value="APPROVED">Approved</option>
-          </select>
+          <div className="flex flex-wrap gap-3">
+            <select
+              value={pathFilter}
+              onChange={(event) => {
+                setPage(1);
+                setPathFilter(event.target.value);
+              }}
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
+            >
+              <option value="">All learning paths</option>
+              {paths.map((path) => (
+                <option key={path.id} value={path.id}>{path.title}</option>
+              ))}
+            </select>
+            <select
+              value={projectFilter}
+              onChange={(event) => {
+                setPage(1);
+                setProjectFilter(event.target.value);
+              }}
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
+            >
+              <option value="">All projects</option>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>{project.title}</option>
+              ))}
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setPage(1);
+                setStatusFilter(event.target.value as '' | ProjectSubmissionStatus);
+              }}
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
+            >
+              <option value="">All submission statuses</option>
+              <option value="SUBMITTED">Submitted</option>
+              <option value="RESUBMITTED">Resubmitted</option>
+              <option value="UNDER_REVIEW">Under Review</option>
+              <option value="CHANGES_REQUESTED">Changes Requested</option>
+              <option value="APPROVED">Approved</option>
+            </select>
+          </div>
         </div>
 
         {error && <div className="rounded-xl bg-error-container p-4 text-sm text-on-error-container">{error}</div>}
@@ -188,6 +258,31 @@ export default function AdminSubmissionsPage() {
                 )}
               </article>
             ))}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-3 text-sm text-body-gray">
+                <span>
+                  Page {page} of {totalPages} ({total} total)
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={page <= 1}
+                    onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    className="rounded-lg border border-outline-variant px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                    className="rounded-lg border border-outline-variant px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>

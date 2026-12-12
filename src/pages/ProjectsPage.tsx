@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
@@ -9,6 +9,7 @@ import {
   type ProjectStage,
 } from '../types/project';
 import apiClient, { decodeToken, getAccessToken } from '../utils/auth';
+import { subscribeToProgressUpdates } from '../utils/progressSync';
 
 interface MyProjectsResponse {
   path: { id: string; title: string };
@@ -40,28 +41,52 @@ export default function ProjectsPage() {
   const [isLoading, setIsLoading] = useState(user?.state !== 'NEW_USER');
   const [error, setError] = useState<string | null>(null);
 
+  const requestProjects = useCallback(async () => {
+    const response = await apiClient.get<MyProjectsResponse>('/projects/my', {
+      params: { progressVersion: Date.now() },
+    });
+    return response.data;
+  }, []);
+
   useEffect(() => {
     if (user?.state === 'NEW_USER') return;
 
     let active = true;
-    void apiClient.get<MyProjectsResponse>('/projects/my')
-      .then((response) => {
-        if (!active) return;
-        setData(response.data);
-        setError(null);
-      })
-      .catch((requestError: unknown) => {
-        if (!active) return;
-        setError(isAxiosError(requestError)
-          ? requestError.response?.data?.message ?? 'Could not load projects for your learning path.'
-          : 'Could not load projects for your learning path.');
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
+    const syncProjects = () => {
+      void requestProjects()
+        .then((projectsData) => {
+          if (!active) return;
+          setData(projectsData);
+          setError(null);
+        })
+        .catch((requestError: unknown) => {
+          if (!active) return;
+          setError(isAxiosError(requestError)
+            ? requestError.response?.data?.message ?? 'Could not load projects for your learning path.'
+            : 'Could not load projects for your learning path.');
+        })
+        .finally(() => {
+          if (active) setIsLoading(false);
+        });
+    };
 
-    return () => { active = false; };
-  }, [user]);
+    syncProjects();
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') syncProjects();
+    };
+
+    const unsubscribe = subscribeToProgressUpdates(syncProjects);
+    window.addEventListener('focus', syncProjects);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+
+    return () => {
+      active = false;
+      unsubscribe();
+      window.removeEventListener('focus', syncProjects);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [requestProjects, user]);
 
   const groupedStages: ProjectStage[] = ['FS_0', 'FS_1'];
   const approvedCount = data?.projects.filter((project) => project.status === 'APPROVED').length ?? 0;

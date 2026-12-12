@@ -2,27 +2,33 @@ import { useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Link } from 'react-router-dom';
 import Header from '../../components/Header';
-import { STAGE_LABELS, type AdminProject, type ProjectStage, type ProjectStatus } from '../../types/project';
+import { STAGE_LABELS, type AdminProject, type PaginatedResponse, type ProjectStage, type ProjectStatus } from '../../types/project';
 import apiClient from '../../utils/auth';
 
 export default function AdminProjectsPage() {
   const [projects, setProjects] = useState<AdminProject[]>([]);
   const [stageFilter, setStageFilter] = useState<'' | ProjectStage>('');
   const [statusFilter, setStatusFilter] = useState<'' | ProjectStatus>('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    void apiClient.get<AdminProject[]>('/admin/projects', {
+    void apiClient.get<PaginatedResponse<AdminProject>>('/admin/projects', {
       params: {
+        page,
         ...(stageFilter ? { stage: stageFilter } : {}),
         ...(statusFilter ? { status: statusFilter } : {}),
       },
     })
       .then(({ data }) => {
         if (!active) return;
-        setProjects(data);
+        setProjects(data.items);
+        setTotalPages(Math.max(1, data.pagination.totalPages));
+        setTotal(data.pagination.total);
         setError(null);
       })
       .catch((requestError: unknown) => {
@@ -33,7 +39,7 @@ export default function AdminProjectsPage() {
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [stageFilter, statusFilter]);
+  }, [page, stageFilter, statusFilter]);
 
   const handleDelete = async (projectId: string) => {
     if (!window.confirm('Delete this project? Projects already attached to paths or submissions cannot be deleted.')) return;
@@ -74,7 +80,10 @@ export default function AdminProjectsPage() {
         <div className="flex flex-wrap gap-3">
           <select
             value={stageFilter}
-            onChange={(event) => setStageFilter(event.target.value as '' | ProjectStage)}
+            onChange={(event) => {
+              setPage(1);
+              setStageFilter(event.target.value as '' | ProjectStage);
+            }}
             className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
           >
             <option value="">All stages (FS-0 & FS-1)</option>
@@ -83,7 +92,10 @@ export default function AdminProjectsPage() {
           </select>
           <select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as '' | ProjectStatus)}
+            onChange={(event) => {
+              setPage(1);
+              setStatusFilter(event.target.value as '' | ProjectStatus);
+            }}
             className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
           >
             <option value="">All statuses</option>
@@ -137,6 +149,31 @@ export default function AdminProjectsPage() {
                 ))
               )}
             </ul>
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between border-t border-outline-variant px-5 py-3 text-sm text-body-gray">
+                <span>
+                  Page {page} of {totalPages} ({total} total)
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={page <= 1}
+                    onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    className="rounded-lg border border-outline-variant px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                    className="rounded-lg border border-outline-variant px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>

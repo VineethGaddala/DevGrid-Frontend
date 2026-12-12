@@ -225,7 +225,6 @@ export default function ProfilePage() {
                   <div>
                     <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                       <h1 className="text-3xl font-bold md:text-4xl">{data.profile.displayName}</h1>
-                      {data.profile.isVerified && <span className="material-symbols-outlined text-secondary-container" title="Verified account">verified</span>}
                     </div>
                     <p className="mt-1 text-sm text-white/80">
                       {data.profile.username ? `@${data.profile.username}` : data.profile.email}

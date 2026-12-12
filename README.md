@@ -2,6 +2,8 @@
 
 The DevGrid frontend is a React 19 and TypeScript single-page application built with Vite. It provides learner onboarding, learning-path progress, protected assessments, peer-community features, notifications, and the administrator content workspace.
 
+the platform is more focused on students who are ready/willing to discover the role that suits them, and learn through a structured role's path, and submit projects to showcase their proof of work and mastery of skills. and to connect with alumni if possible.
+
 ## Prerequisites
 
 - Node.js and npm

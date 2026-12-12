@@ -7,7 +7,6 @@ export interface ProfileResponse {
     email: string;
     role: string;
     state: UserState;
-    isVerified: boolean;
     joinedAt: string;
     firstName: string;
     lastName: string | null;

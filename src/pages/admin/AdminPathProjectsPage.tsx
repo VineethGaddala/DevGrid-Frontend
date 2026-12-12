@@ -107,7 +107,6 @@ export default function AdminPathProjectsPage() {
           projectId: item.projectId,
           nodeId: item.nodeId || null,
           order: Number(item.order),
-          stage: item.stage,
           isProgressionRequirement: item.isProgressionRequirement,
           requireNodeAssessmentBeforeSubmit: item.requireNodeAssessmentBeforeSubmit,
         })),
@@ -216,21 +215,12 @@ export default function AdminPathProjectsPage() {
                           />
                         </label>
 
-                        <label className="block text-xs font-medium">
+                        <div className="block text-xs font-medium">
                           Stage
-                          <select
-                            value={item.stage}
-                            onChange={(event) =>
-                              setItems((current) =>
-                                current.map((row, i) => (i === index ? { ...row, stage: event.target.value as ProjectStage } : row)),
-                              )
-                            }
-                            className="mt-1 block w-full rounded-lg border border-outline-variant px-3 py-2 text-sm"
-                          >
-                            <option value="FS_0">{STAGE_LABELS.FS_0}</option>
-                            <option value="FS_1">{STAGE_LABELS.FS_1}</option>
-                          </select>
-                        </label>
+                          <div className="mt-1 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface-variant">
+                            {STAGE_LABELS[projectMeta?.stage ?? item.stage]}
+                          </div>
+                        </div>
 
                         <label className="block text-xs font-medium">
                           Associated Learning Node (optional)
