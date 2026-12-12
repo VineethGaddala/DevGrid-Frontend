@@ -1,14 +1,14 @@
 import React, { useCallback, useMemo, useEffect, useState } from 'react';
-import Header from '../components/Header'; // Assuming Header is a shared component
-import { useNavigate, Link} from 'react-router-dom';
+import Header from '../components/Header';
+import { useNavigate, Link } from 'react-router-dom';
 import { isAxiosError } from 'axios';
-import apiClient, {getAccessToken, decodeToken} from '../utils/auth';
+import apiClient, { getAccessToken, decodeToken } from '../utils/auth';
 import { subscribeToProgressUpdates } from '../utils/progressSync';
 import type { PathNodeData, PathNodeProps, ProgressNode } from '../types/learningPath';
 import { PROJECT_STATUS_META, STAGE_LABELS, type PathProjectSummary } from '../types/project';
 import PathProgressTracker from '../components/PathProgressTracker';
 
-const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive }) => {
+const PathLessonNode: React.FC<PathNodeProps> = ({ node, isFirstActive }) => {
   const isCompleted = node.status === 'completed';
   const isActive = node.status === 'active';
   const isClickable = isCompleted || isActive;
@@ -17,7 +17,7 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive }) => {
 
   const handleNodeClick = () => {
     if (isClickable) {
-      navigate(`/resources/${encodeURIComponent(node.id)}`); 
+      navigate(`/resources/${encodeURIComponent(node.id)}`);
     }
   };
 
@@ -57,7 +57,7 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive }) => {
         </div>
         <div className="mt-3 flex items-center justify-between border-t border-surface-variant pt-3 text-sm font-semibold">
           <span className={isActive ? 'text-primary' : 'text-on-surface-variant'}>
-            {isActive ? 'Continue lesson' : isCompleted ? 'Review lesson' : 'Complete the previous lesson'}
+            {isActive ? 'Continue lesson' : isCompleted ? 'Review lesson' : 'Complete the previous milestone'}
           </span>
           {isClickable && <span className="material-symbols-outlined text-lg text-primary transition-transform group-hover:translate-x-1">arrow_forward</span>}
         </div>
@@ -66,33 +66,46 @@ const PathNode: React.FC<PathNodeProps> = ({ node, isFirstActive }) => {
   );
 };
 
-const PathProjectMilestone: React.FC<{ project: PathProjectSummary }> = ({ project }) => {
-  const statusMeta = PROJECT_STATUS_META[project.status];
-  const isLocked = project.status === 'LOCKED';
+const PathProjectNode: React.FC<{ node: PathNodeData }> = ({ node }) => {
+  const projectStatus = node.projectStatus ?? 'LOCKED';
+  const statusMeta = PROJECT_STATUS_META[projectStatus];
+  const isLocked = projectStatus === 'LOCKED';
+  const isApproved = projectStatus === 'APPROVED';
+
   return (
     <div className="relative grid w-full grid-cols-[3rem_1fr] gap-4 items-start">
-      <div className="relative z-10 flex justify-center pt-3">
-        <div className={`grid h-9 w-9 place-items-center rounded-xl border ${
-          project.status === 'APPROVED'
+      <div className="relative z-10 flex justify-center pt-2">
+        <div className={`grid h-12 w-12 place-items-center rounded-2xl border-2 transition-transform ${
+          isApproved
             ? 'border-primary bg-primary text-on-primary'
             : isLocked
               ? 'border-surface-variant bg-surface-container text-outline'
-              : 'border-primary/40 bg-primary-fixed text-primary'
+              : 'border-primary bg-primary-fixed text-primary shadow-[0_0_0_6px_rgba(0,74,198,0.12)]'
         }`}>
-          <span className="material-symbols-outlined text-[18px]">
-            {project.status === 'APPROVED' ? 'check' : 'code_blocks'}
+          <span className={`material-symbols-outlined text-[22px] ${isApproved ? 'icon-fill' : ''}`}>
+            {isApproved ? 'check' : 'code_blocks'}
           </span>
         </div>
       </div>
-      <div className="mb-1 rounded-2xl border border-primary/20 bg-surface-container-low p-4">
+      <div className={`mb-2 rounded-2xl border p-4 sm:p-5 ${
+        isApproved
+          ? 'border-outline-variant bg-surface-container-lowest'
+          : isLocked
+            ? 'border-surface-variant bg-surface-container-low opacity-75'
+            : 'border-primary/30 bg-primary-fixed/20 shadow-sm'
+      }`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-[0.1em] text-primary">
-              {project.stage.replace('_', '-')} Project
+            <span className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
+              {node.projectStage ? STAGE_LABELS[node.projectStage] : 'Project Milestone'}
             </span>
-            {project.isProgressionRequirement && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+            {node.isProgressionRequirement ? (
+              <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
                 Required to advance
+              </span>
+            ) : (
+              <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant">
+                Optional project
               </span>
             )}
           </div>
@@ -100,33 +113,68 @@ const PathProjectMilestone: React.FC<{ project: PathProjectSummary }> = ({ proje
             {statusMeta.label}
           </span>
         </div>
+
         <div className="mt-2 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <h4 className="text-base font-semibold text-heading-gray">{project.title}</h4>
-            <p className="mt-0.5 text-xs text-body-gray line-clamp-2">{project.description}</p>
+            <h3 className="text-lg font-semibold text-heading-gray">{node.title}</h3>
+            {node.description && (
+              <p className="mt-1 text-xs leading-5 text-body-gray line-clamp-2">{node.description}</p>
+            )}
           </div>
-          <Link
-            to={`/projects/${project.projectId}`}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-              isLocked
-                ? 'border border-outline-variant bg-surface text-on-surface-variant'
-                : 'bg-primary text-on-primary hover:bg-primary-container'
-            }`}
-          >
-            {isLocked ? 'View requirements' : project.status === 'APPROVED' ? 'View submission' : 'Open project'}
-            <span className="material-symbols-outlined text-sm">arrow_forward</span>
-          </Link>
+          {node.projectId && (
+            <Link
+              to={`/path/projects/${node.projectId}`}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                isLocked
+                  ? 'border border-outline-variant bg-surface text-on-surface-variant'
+                  : 'bg-primary text-on-primary hover:bg-primary-container'
+              }`}
+            >
+              {isLocked
+                ? 'View requirements'
+                : isApproved
+                  ? 'View submission'
+                  : projectStatus === 'CHANGES_REQUESTED'
+                    ? 'Review & resubmit'
+                    : 'Open project'}
+              <span className="material-symbols-outlined text-sm">arrow_forward</span>
+            </Link>
+          )}
         </div>
       </div>
     </div>
   );
 };
 
-const PathPage: React.FC = () => {
+const getProjectUpNextCopy = (node: PathNodeData) => {
+  switch (node.projectStatus) {
+    case 'CHANGES_REQUESTED':
+      return {
+        eyebrow: 'Action needed · Changes requested',
+        subtitle: 'Review the feedback on your latest submission and submit an updated version.',
+        cta: 'Review feedback & resubmit',
+      };
+    case 'SUBMITTED':
+    case 'RESUBMITTED':
+    case 'UNDER_REVIEW':
+      return {
+        eyebrow: 'Up next · Submission in review',
+        subtitle: 'Your submission is being reviewed. Once approved, your next milestone will unlock.',
+        cta: 'View submission status',
+      };
+    default:
+      return {
+        eyebrow: node.isProgressionRequirement ? 'Up next · Required project' : 'Optional project unlocked',
+        subtitle: 'Apply what you learned by building and submitting your project repository.',
+        cta: 'Open project',
+      };
+  }
+};
 
+const PathPage: React.FC = () => {
   const [pathNodes, setPathNodes] = useState<PathNodeData[]>([]);
   const [pathProjects, setPathProjects] = useState<PathProjectSummary[]>([]);
-  const [pathTitle, setPathTitle] = useState("Your Learning Path");
+  const [pathTitle, setPathTitle] = useState('Your Learning Path');
   const [completionPercentage, setCompletionPercentage] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -134,7 +182,7 @@ const PathPage: React.FC = () => {
   const user = useMemo(() => {
     const token = getAccessToken();
     return decodeToken(token);
-  }, []); // Decode token only on initial render
+  }, []);
 
   const requestPath = useCallback(async () => {
     if (!user || user.state === 'NEW_USER') {
@@ -150,26 +198,24 @@ const PathPage: React.FC = () => {
     }
 
     const nodesData = pathData.technologiesJson as ProgressNode[];
-    const completedCount = nodesData.filter((node) => node.status === 'COMPLETED').length;
-    const totalCount = nodesData.length;
+    const requiredNodes = nodesData.filter((node) => node.isProgressionRequirement !== false);
+    const completedCount = requiredNodes.filter((node) => node.status === 'COMPLETED').length;
+    const totalCount = requiredNodes.length;
 
-    const nodes: PathNodeData[] = nodesData.map((node: ProgressNode, index: number) => {
-      let description: string | undefined;
-      if (node.status === 'COMPLETED') {
-        description = 'Completed';
-      } else if (node.status === 'ACTIVE') {
-        description = 'Start here';
-      }
-
-      return {
-        id: node.id,
-        title: node.title,
-        status: node.status === 'COMPLETED' ? 'completed' : node.status === 'ACTIVE' ? 'active' : 'locked',
-        icon: node.icon,
-        position: index % 2 === 0 ? 'left' : 'right',
-        description,
-      };
-    });
+    const nodes: PathNodeData[] = nodesData.map((node: ProgressNode, index: number) => ({
+      id: node.id,
+      nodeType: node.nodeType ?? 'LESSON',
+      title: node.title,
+      status: node.status === 'COMPLETED' ? 'completed' : node.status === 'ACTIVE' ? 'active' : 'locked',
+      icon: node.icon,
+      position: index % 2 === 0 ? 'left' : 'right',
+      description: node.description,
+      isProgressionRequirement: node.isProgressionRequirement !== false,
+      projectId: node.projectId ?? null,
+      projectStage: node.projectStage,
+      projectStatus: node.projectStatus,
+      isAiReviewPilot: node.isAiReviewPilot,
+    }));
 
     return {
       title: pathData.title as string,
@@ -227,15 +273,27 @@ const PathPage: React.FC = () => {
     };
   }, [requestPath]);
 
-  const completedNodes = pathNodes.filter((node) => node.status === 'completed').length;
-  const firstActiveNodeIndex = pathNodes.findIndex(node => node.status === 'active');
-  const activeNode = pathNodes[firstActiveNodeIndex];
+  const requiredNodes = pathNodes.filter((node) => node.isProgressionRequirement);
+  const completedRequiredNodes = requiredNodes.filter((node) => node.status === 'completed').length;
+  const firstActiveLessonIndex = pathNodes.findIndex((node) => node.nodeType === 'LESSON' && node.status === 'active');
+
+  const actionableNode =
+    pathNodes.find(
+      (node) =>
+        node.nodeType === 'PROJECT'
+        && node.status === 'active'
+        && node.projectStatus === 'CHANGES_REQUESTED',
+    )
+    ?? pathNodes.find(
+      (node) => node.status === 'active' && node.isProgressionRequirement,
+    )
+    ?? pathNodes.find((node) => node.status === 'active');
+
+  const projectUpNextCopy = actionableNode?.nodeType === 'PROJECT' ? getProjectUpNextCopy(actionableNode) : null;
 
   return (
     <>
-    {/* Render only if user is available */}
     {user?.state !== 'NEW_USER' && (
-
     <div className="min-h-screen bg-background text-on-surface font-body antialiased">
       <Header />
       <main className="mx-auto w-full max-w-5xl px-gutter-mobile pb-24 pt-24 md:px-gutter-desktop md:pt-28">
@@ -248,16 +306,35 @@ const PathPage: React.FC = () => {
         ) : (
           <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
             <div className="space-y-6">
-              {activeNode && (
+              {actionableNode && (
                 <section className="rounded-3xl border border-primary/25 bg-primary-fixed/35 p-5 sm:p-6">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Up next</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
+                    {actionableNode.nodeType === 'PROJECT' ? projectUpNextCopy?.eyebrow : 'Up next'}
+                  </p>
                   <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                     <div>
-                      <h2 className="text-2xl font-semibold text-heading-gray">{activeNode.title}</h2>
-                      <p className="mt-1 text-sm text-body-gray">Your next lesson is ready when you are.</p>
+                      <h2 className="text-2xl font-semibold text-heading-gray">{actionableNode.title}</h2>
+                      <p className="mt-1 text-sm text-body-gray">
+                        {actionableNode.nodeType === 'PROJECT'
+                          ? projectUpNextCopy?.subtitle
+                          : 'Your next lesson is ready when you are.'}
+                      </p>
                     </div>
-                    <button type="button" onClick={() => navigate(`/resources/${encodeURIComponent(activeNode.id)}`)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-sm transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-                      Continue <span className="material-symbols-outlined text-lg">play_arrow</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (actionableNode.nodeType === 'PROJECT' && actionableNode.projectId) {
+                          navigate(`/projects/${encodeURIComponent(actionableNode.projectId)}`);
+                        } else {
+                          navigate(`/resources/${encodeURIComponent(actionableNode.id)}`);
+                        }
+                      }}
+                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-sm transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      {actionableNode.nodeType === 'PROJECT' ? projectUpNextCopy?.cta : 'Continue'}
+                      <span className="material-symbols-outlined text-lg">
+                        {actionableNode.nodeType === 'PROJECT' ? 'arrow_forward' : 'play_arrow'}
+                      </span>
                     </button>
                   </div>
                 </section>
@@ -269,66 +346,18 @@ const PathPage: React.FC = () => {
                     <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Roadmap</p>
                     <h2 className="mt-1 text-2xl font-semibold text-heading-gray">Your path</h2>
                   </div>
-                  <span className="text-sm text-body-gray">{completedNodes} of {pathNodes.length} complete</span>
+                  <span className="text-sm text-body-gray">{completedRequiredNodes} of {requiredNodes.length} complete</span>
                 </div>
                 <div className="relative space-y-3 before:absolute before:bottom-8 before:left-6 before:top-8 before:w-px before:bg-surface-variant">
-                  {pathNodes.map((node, index) => {
-                    const nodeProjects = pathProjects.filter((project) => project.nodeId === node.id);
-                    return (
-                      <div key={node.id} className="space-y-2">
-                        <PathNode node={node} isFirstActive={index === firstActiveNodeIndex} />
-                        {nodeProjects.map((project) => (
-                          <PathProjectMilestone key={project.pathProjectId} project={project} />
-                        ))}
-                      </div>
-                    );
-                  })}
+                  {pathNodes.map((node, index) =>
+                    node.nodeType === 'PROJECT' ? (
+                      <PathProjectNode key={node.id} node={node} />
+                    ) : (
+                      <PathLessonNode key={node.id} node={node} isFirstActive={index === firstActiveLessonIndex} />
+                    ),
+                  )}
                 </div>
               </section>
-
-              {pathProjects.some((project) => project.nodeId === null) && (
-                <section className="rounded-3xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-6 space-y-4">
-                  <div className="flex items-end justify-between gap-4">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Capstone Milestones</p>
-                      <h2 className="mt-1 text-2xl font-semibold text-heading-gray">Stage Projects</h2>
-                    </div>
-                    <Link to="/projects" className="text-sm font-semibold text-primary hover:underline">
-                      All projects
-                    </Link>
-                  </div>
-                  <div className="space-y-3">
-                    {pathProjects
-                      .filter((project) => project.nodeId === null)
-                      .map((project) => {
-                        const statusMeta = PROJECT_STATUS_META[project.status];
-                        return (
-                          <div key={project.pathProjectId} className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
-                                  {STAGE_LABELS[project.stage]}
-                                </span>
-                                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}>
-                                  {statusMeta.label}
-                                </span>
-                              </div>
-                              <h3 className="text-lg font-semibold text-heading-gray">{project.title}</h3>
-                              <p className="text-sm text-body-gray">{project.description}</p>
-                            </div>
-                            <Link
-                              to={`/projects/${project.projectId}`}
-                              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-container"
-                            >
-                              {project.status === 'LOCKED' ? 'View details' : 'Open project'}
-                              <span className="material-symbols-outlined text-base">arrow_forward</span>
-                            </Link>
-                          </div>
-                        );
-                      })}
-                  </div>
-                </section>
-              )}
             </div>
 
             <aside className="h-fit rounded-3xl border border-outline-variant bg-surface-container-low p-5 lg:sticky lg:top-20">
@@ -336,8 +365,8 @@ const PathPage: React.FC = () => {
               <h2 className="mt-3 text-lg font-semibold text-heading-gray">Keep your streak alive</h2>
               <p className="mt-2 text-sm leading-6 text-body-gray">Finish lessons and required projects to unlock your next milestone.</p>
               <div className="mt-5 border-t border-outline-variant pt-4 text-sm">
-                <div className="flex items-center justify-between"><span className="text-body-gray">Lessons completed</span><strong className="text-heading-gray">{completedNodes}</strong></div>
-                <div className="mt-3 flex items-center justify-between"><span className="text-body-gray">Lessons remaining</span><strong className="text-heading-gray">{Math.max(pathNodes.length - completedNodes, 0)}</strong></div>
+                <div className="flex items-center justify-between"><span className="text-body-gray">Milestones completed</span><strong className="text-heading-gray">{completedRequiredNodes}</strong></div>
+                <div className="mt-3 flex items-center justify-between"><span className="text-body-gray">Milestones remaining</span><strong className="text-heading-gray">{Math.max(requiredNodes.length - completedRequiredNodes, 0)}</strong></div>
                 {pathProjects.length > 0 && (
                   <div className="mt-3 flex items-center justify-between">
                     <span className="text-body-gray">Projects approved</span>
@@ -362,7 +391,6 @@ const PathPage: React.FC = () => {
       <div className="bg-background text-on-surface font-body antialiased min-h-screen flex flex-col">
         <Header />
         <main className="flex-1 flex flex-col items-center justify-center text-center px-gutter-mobile space-y-6">
-          {/* <span className="material-symbols-outlined text-6xl text-primary">explore</span> */}
           <h1 className="text-headline-h2 text-heading-gray max-w-sm">
             Choose a Tech Role
           </h1>

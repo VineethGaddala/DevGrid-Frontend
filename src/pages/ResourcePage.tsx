@@ -43,6 +43,10 @@ export default function ResourcePage() {
         const nodes = (data.technologiesJson ?? []) as LearningNode[];
         const currentNode = nodes.find((candidate) => candidate.id === nodeId);
         if (!currentNode) throw new Error('Learning node not found in your active path.');
+        if (currentNode.nodeType === 'PROJECT' && currentNode.projectId) {
+          navigate(`/projects/${encodeURIComponent(currentNode.projectId)}`, { replace: true });
+          return;
+        }
         if (currentNode.status === 'LOCKED') throw new Error('Complete the active node before opening this resource.');
         const video = currentNode.resources.find((resource) => resource.type === 'VIDEO' && resource.isPrimary) ?? null;
         if (!active) return;
@@ -63,7 +67,7 @@ export default function ResourcePage() {
     };
     void load();
     return () => { active = false; };
-  }, [nodeId]);
+  }, [navigate, nodeId]);
 
   const embedUrl = getYouTubeEmbedUrl(primaryVideo?.url ?? null);
   const openAssessment = () => {

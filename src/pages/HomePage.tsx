@@ -202,11 +202,13 @@ export default function Home() {
     };
   }, [getPathRequestError, requestPath]);
 
-  const activeTech = technologies.find(t => t.status === 'ACTIVE');
-  const nextLockedTechs = technologies.filter((technology) => technology.status === 'LOCKED').slice(0, 2);
-  const hasCompletedLesson = technologies.some((technology) => technology.status === 'COMPLETED');
-  const completionPercentage = technologies.length > 0
-    ? Math.round((technologies.filter((technology) => technology.status === 'COMPLETED').length / technologies.length) * 100)
+  const lessonNodes = technologies.filter((technology) => (technology.nodeType ?? 'LESSON') === 'LESSON');
+  const requiredNodes = technologies.filter((technology) => technology.isProgressionRequirement !== false);
+  const activeTech = lessonNodes.find((t) => t.status === 'ACTIVE');
+  const nextLockedTechs = lessonNodes.filter((technology) => technology.status === 'LOCKED').slice(0, 2);
+  const hasCompletedLesson = lessonNodes.some((technology) => technology.status === 'COMPLETED');
+  const completionPercentage = requiredNodes.length > 0
+    ? Math.round((requiredNodes.filter((technology) => technology.status === 'COMPLETED').length / requiredNodes.length) * 100)
     : 0;
   const learningSectionTitle = hasCompletedLesson ? 'Continue Learning' : 'Start Learning';
 

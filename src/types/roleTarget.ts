@@ -9,7 +9,7 @@ export interface RoleTargetPath {
   complexity: string;
   employers: string[];
   fresherDemand: number;
-  technologiesJson: Array<Pick<LearningNode, 'title' | 'technologies'>>;
+  technologiesJson: Array<Pick<LearningNode, 'title' | 'technologies' | 'nodeType'>>;
   role: { availability: boolean };
 }
 

@@ -93,12 +93,17 @@ const FullStackRolesPage: React.FC = () => {
         const response = await apiClient.get('/paths');
         // Assuming the backend returns an array of paths that match the RoleStack structure
         // You might need to map the response data to fit the RoleStack interface
-        setRoleStacks(response.data.map((path: RoleTargetPath) => ({
-          ...path,
-          techStack: Array.isArray(path.technologiesJson) ? path.technologiesJson.flatMap((node) => node.technologies ?? [node.title]).join(', ') : '',
-          availability: path.role?.availability === true && path.technologiesJson.length > 0,
-          hasLearningNodes: path.technologiesJson.length > 0,
-        })));
+        setRoleStacks(response.data.map((path: RoleTargetPath) => {
+          const lessonNodes = Array.isArray(path.technologiesJson)
+            ? path.technologiesJson.filter((node) => (node.nodeType ?? 'LESSON') === 'LESSON')
+            : [];
+          return {
+            ...path,
+            techStack: lessonNodes.flatMap((node) => node.technologies ?? [node.title]).join(', '),
+            availability: path.role?.availability === true && lessonNodes.length > 0,
+            hasLearningNodes: lessonNodes.length > 0,
+          };
+        }));
       } catch (err: unknown) {
         setError(err instanceof AxiosError ? err.response?.data?.message || err.message : 'Failed to fetch role paths.');
       } finally {

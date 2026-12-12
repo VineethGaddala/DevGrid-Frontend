@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Header from '../../components/Header';
 import type { AdminPath, AdminRoleOption } from '../../types/admin';
 import type { LearningNode, LearningResource } from '../../types/learningPath';
+import { STAGE_LABELS, type AdminProject, type PaginatedResponse } from '../../types/project';
 import apiClient from '../../utils/auth';
 
 const newId = () => crypto.randomUUID();
@@ -22,6 +23,9 @@ interface PathAssessmentLookupResponse {
 const sameTechnologies = (left: string[], right: string[]) =>
   left.length === right.length && left.every((tech, index) => tech === right[index]);
 
+const renumberOrders = (items: LearningNode[]): LearningNode[] =>
+  items.map((item, index) => ({ ...item, order: index + 1 }));
+
 export default function PathFormPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -35,6 +39,8 @@ export default function PathFormPage() {
   const [roleId, setRoleId] = useState('');
   const [nodes, setNodes] = useState<LearningNode[]>([]);
   const [roles, setRoles] = useState<AdminRoleOption[]>([]);
+  const [availableProjects, setAvailableProjects] = useState<AdminProject[]>([]);
+  const [showAllRoleProjects, setShowAllRoleProjects] = useState(false);
   const [sharedNodes, setSharedNodes] = useState<SharedLearningNode[]>([]);
   const [selectedSharedNodeId, setSelectedSharedNodeId] = useState('');
   const [baselineNodesById, setBaselineNodesById] = useState<Record<string, LearningNode>>({});
@@ -44,6 +50,11 @@ export default function PathFormPage() {
 
   useEffect(() => {
     void apiClient.get<AdminRoleOption[]>('/admin/roles').then(({ data }) => setRoles(data)).catch(() => setError('Could not load roles.'));
+    void apiClient.get<PaginatedResponse<AdminProject>>('/admin/projects', { params: { limit: 100 } })
+      .then(({ data }) => setAvailableProjects(data.items.filter((project) => project.status !== 'ARCHIVED')))
+      .catch(() => {
+        // Non-blocking: admin can still edit lesson nodes if project list fails.
+      });
     if (!id) return;
     void Promise.all([
       apiClient.get<AdminPath>(`/admin/paths/${id}`),
@@ -57,8 +68,13 @@ export default function PathFormPage() {
       setFresherDemand(data.fresherDemand ?? 50);
       setEmployers(data.employers.join(', '));
       setRoleId(data.roleId);
-      setNodes(data.technologiesJson);
-      setBaselineNodesById(Object.fromEntries(data.technologiesJson.map((node) => [node.id, node])));
+      const normalized = data.technologiesJson.map((node) => ({
+        ...node,
+        nodeType: node.nodeType ?? 'LESSON',
+        isProgressionRequirement: node.isProgressionRequirement ?? true,
+      }));
+      setNodes(normalized);
+      setBaselineNodesById(Object.fromEntries(normalized.map((node) => [node.id, node])));
 
       if (assessmentRes?.data?.nodes) {
         const lookup: Record<string, { id: string; status: string }> = {};
@@ -93,6 +109,23 @@ export default function PathFormPage() {
   const updateNode = (nodeIndex: number, update: Partial<LearningNode>) => {
     setNodes((current) => current.map((node, index) => index === nodeIndex ? { ...node, ...update } : node));
   };
+
+  const moveNode = (nodeIndex: number, direction: -1 | 1) => {
+    const targetIndex = nodeIndex + direction;
+    if (targetIndex < 0 || targetIndex >= nodes.length) return;
+    setNodes((current) => {
+      const copy = [...current];
+      const [moved] = copy.splice(nodeIndex, 1);
+      if (!moved) return current;
+      copy.splice(targetIndex, 0, moved);
+      return renumberOrders(copy);
+    });
+  };
+
+  const removeNode = (nodeIndex: number) => {
+    setNodes((current) => renumberOrders(current.filter((_, index) => index !== nodeIndex)));
+  };
+
   const updateResource = (nodeIndex: number, resourceIndex: number, update: Partial<LearningResource>) => {
     setNodes((current) => current.map((node, index) => index !== nodeIndex ? node : {
       ...node,
@@ -115,8 +148,9 @@ export default function PathFormPage() {
     const currentNodeIds = new Set(nodes.map((node) => node.id));
 
     for (const node of nodes) {
+      if ((node.nodeType ?? 'LESSON') === 'PROJECT') continue;
       const baseline = baselineNodesById[node.id];
-      if (!baseline) continue;
+      if (!baseline || (baseline.nodeType ?? 'LESSON') === 'PROJECT') continue;
 
       const techEdited = !sameTechnologies(node.technologies, baseline.technologies);
       if (techEdited) {
@@ -125,7 +159,7 @@ export default function PathFormPage() {
           .map((resource) => `"${resource.title}" (${assessmentsByResourceId[resource.id].status})`);
         if (affectedAssessments.length > 0) {
           resetWarnings.push(
-            `Node "${node.title || baseline.title}" technologies changed → resets assessment(s) ${affectedAssessments.join(', ')} to DRAFT for re-review and invalidates IN_PROGRESS learner attempts.`,
+            `Node "${node.title || baseline.title}" technologies changed → deletes assessment(s) ${affectedAssessments.join(', ')} and their question banks, and clears any IN_PROGRESS learner attempts.`,
           );
         }
       }
@@ -146,7 +180,7 @@ export default function PathFormPage() {
           && resource.url.trim() !== baselineResource.url.trim()
         ) {
           resetWarnings.push(
-            `Video "${resource.title || baselineResource.title}" URL changed → resets assessment (${assessment.status}) to DRAFT for re-review and invalidates IN_PROGRESS learner attempts.`,
+            `Video "${resource.title || baselineResource.title}" URL changed → deletes assessment (${assessment.status}) and its question bank, and clears any IN_PROGRESS learner attempts.`,
           );
         }
       }
@@ -165,7 +199,7 @@ export default function PathFormPage() {
     }
 
     for (const baseline of Object.values(baselineNodesById)) {
-      if (currentNodeIds.has(baseline.id)) continue;
+      if ((baseline.nodeType ?? 'LESSON') === 'PROJECT' || currentNodeIds.has(baseline.id)) continue;
       for (const baselineResource of baseline.resources) {
         if (baselineResource.type !== 'VIDEO') continue;
         const assessment = assessmentsByResourceId[baselineResource.id];
@@ -182,8 +216,35 @@ export default function PathFormPage() {
 
   const { resetWarnings, archiveWarnings } = collectAssessmentWarnings();
 
+  const sortedNodes = [...nodes].sort((left, right) => left.order - right.order);
+  const firstNodeIsProject = sortedNodes.length > 0 && (sortedNodes[0]?.nodeType ?? 'LESSON') === 'PROJECT';
+
+  const stageOrderError = (() => {
+    let seenFs1 = false;
+    for (const node of sortedNodes) {
+      if ((node.nodeType ?? 'LESSON') !== 'PROJECT') continue;
+      const projectMeta = availableProjects.find((p) => p.id === node.projectId) ?? node.project;
+      if (!projectMeta) continue;
+      if (projectMeta.stage === 'FS_1') {
+        seenFs1 = true;
+      } else if (seenFs1) {
+        return 'FS-0 project nodes must be placed before FS-1 project nodes.';
+      }
+    }
+    return null;
+  })();
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (firstNodeIsProject) {
+      setError('A project node cannot be the first node in a learning path. Move a learning node above it.');
+      return;
+    }
+    if (stageOrderError) {
+      setError(stageOrderError);
+      return;
+    }
+
     const allImpactWarnings = [...resetWarnings, ...archiveWarnings];
     if (allImpactWarnings.length > 0) {
       const confirmed = window.confirm(
@@ -224,7 +285,10 @@ export default function PathFormPage() {
       <main className="p-8 max-w-4xl mx-auto mt-12">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h1 className="font-headline-h2 text-headline-h2 text-heading-gray">{isEditing ? 'Edit Learning Path' : 'Create Learning Path'}</h1>
-          {id && <Link to={`/admin/paths/${id}/assessments`} className="text-primary font-semibold hover:underline">Assessment workspace</Link>}
+          <div className="flex items-center gap-4">
+            <Link to="/admin/projects" className="text-sm font-semibold text-primary hover:underline">Manage Projects</Link>
+            {id && <Link to={`/admin/paths/${id}/assessments`} className="text-primary font-semibold hover:underline">Assessment workspace</Link>}
+          </div>
         </div>
         <form onSubmit={submit} className="space-y-6">
           <label className="block text-sm font-medium">Parent role
@@ -260,13 +324,27 @@ export default function PathFormPage() {
           </label>
 
           <section className="space-y-5">
-            <div>
-              <h2 className="text-lg font-semibold">Learning nodes</h2>
-              <p className="text-sm text-on-surface-variant">Nodes are shared by paths under this role. Editing a reused node updates every path using it.</p>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">Path sequence (Learning &amp; Project nodes)</h2>
+                <p className="text-sm text-on-surface-variant">
+                  Learning nodes are shared under this role. Project nodes reference entries from Manage Projects and cannot be placed first in the path.
+                </p>
+              </div>
+              {roleId && (
+                <label className="flex items-center gap-2 text-xs text-on-surface-variant">
+                  <input
+                    type="checkbox"
+                    checked={showAllRoleProjects}
+                    onChange={(event) => setShowAllRoleProjects(event.target.checked)}
+                  />
+                  Show projects from all roles
+                </label>
+              )}
             </div>
             {roleId && sharedNodes.filter((node) => !nodes.some((current) => current.id === node.id)).length > 0 && (
               <div className="flex flex-wrap items-end gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-4">
-                <label className="flex-1 text-sm font-medium">Add an existing node
+                <label className="flex-1 text-sm font-medium">Add an existing learning node
                   <select value={selectedSharedNodeId} onChange={(event) => setSelectedSharedNodeId(event.target.value)} className="mt-1 block w-full rounded-md border-gray-300">
                     <option value="" disabled>Select a reusable node</option>
                     {sharedNodes.filter((node) => !nodes.some((current) => current.id === node.id)).map((node) => (
@@ -278,30 +356,165 @@ export default function PathFormPage() {
                   const selected = sharedNodes.find((node) => node.id === selectedSharedNodeId);
                   if (!selected) return;
                   setNodes((current) => [...current, {
-                    id: selected.id, order: current.length + 1, title: selected.title, icon: selected.icon,
+                    id: selected.id, order: current.length + 1, nodeType: 'LESSON', projectId: null, isProgressionRequirement: true,
+                    title: selected.title, icon: selected.icon,
                     technologies: selected.technologies, resources: selected.resources,
                   }]);
-                  setBaselineNodesById((current) => (current[selected.id] ? current : { ...current, [selected.id]: selected }));
+                  setBaselineNodesById((current) => (current[selected.id] ? current : { ...current, [selected.id]: { ...selected, nodeType: 'LESSON' } }));
                   setSelectedSharedNodeId('');
                 }} className="rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary">Reuse node</button>
               </div>
             )}
             {nodes.map((node, nodeIndex) => {
+              const isProject = (node.nodeType ?? 'LESSON') === 'PROJECT';
+              const isFirstPosition = nodeIndex === 0 || node.order === 1;
               const baselineNode = baselineNodesById[node.id];
               const sharedMeta = sharedNodes.find((candidate) => candidate.id === node.id);
-              const isSharedAcrossPaths = (sharedMeta?.usedByPathIds.length ?? 0) > 1;
-              const technologiesEdited = Boolean(baselineNode && !sameTechnologies(node.technologies, baselineNode.technologies));
-              const nodeVideoAssessments = (baselineNode?.resources ?? [])
-                .filter((resource) => resource.type === 'VIDEO' && assessmentsByResourceId[resource.id] && assessmentsByResourceId[resource.id].status !== 'ARCHIVED');
+              const isSharedAcrossPaths = !isProject && (sharedMeta?.usedByPathIds.length ?? 0) > 1;
+              const technologiesEdited = Boolean(!isProject && baselineNode && !sameTechnologies(node.technologies, baselineNode.technologies));
+              const nodeVideoAssessments = !isProject
+                ? (baselineNode?.resources ?? [])
+                    .filter((resource) => resource.type === 'VIDEO' && assessmentsByResourceId[resource.id] && assessmentsByResourceId[resource.id].status !== 'ARCHIVED')
+                : [];
+
+              const selectedProjectIdsElsewhere = new Set(
+                nodes
+                  .filter((candidate, candidateIndex) => candidateIndex !== nodeIndex && (candidate.nodeType ?? 'LESSON') === 'PROJECT' && candidate.projectId)
+                  .map((candidate) => candidate.projectId as string),
+              );
+
+              const selectableProjects = availableProjects.filter((project) => {
+                if (selectedProjectIdsElsewhere.has(project.id)) return false;
+                if (project.id === node.projectId) return true;
+                if (!roleId || showAllRoleProjects) return true;
+                return project.roleId === null || project.roleId === roleId;
+              });
+
+              const selectedProjectMeta = availableProjects.find((project) => project.id === node.projectId) ?? node.project ?? null;
 
               return (
-              <div key={node.id} className="p-5 border border-outline-variant rounded-xl space-y-4 bg-surface-container-lowest">
-                <div className="flex justify-between">
-                  <h3 className="font-semibold">Node {nodeIndex + 1}</h3>
-                  <button type="button" onClick={() => setNodes((current) => current.filter((_, index) => index !== nodeIndex))} className="text-error text-sm">Remove</button>
+              <div
+                key={node.id}
+                className={`p-5 border rounded-xl space-y-4 ${
+                  isProject
+                    ? 'border-primary/35 bg-primary-fixed/15'
+                    : 'border-outline-variant bg-surface-container-lowest'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ${
+                      isProject ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant'
+                    }`}>
+                      {isProject ? 'Project Node' : 'Learning Node'}
+                    </span>
+                    <h3 className="font-semibold">Step {nodeIndex + 1}</h3>
+                    {isProject && selectedProjectMeta && (
+                      <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-semibold text-primary">
+                        {STAGE_LABELS[selectedProjectMeta.stage]}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={nodeIndex === 0 || (isProject && nodeIndex === 1 && (nodes[0]?.nodeType ?? 'LESSON') === 'LESSON')}
+                      onClick={() => moveNode(nodeIndex, -1)}
+                      className="rounded border border-outline-variant px-2 py-1 text-xs font-semibold disabled:opacity-40"
+                      title={isProject && nodeIndex === 1 ? 'A project node cannot be moved into position 1' : 'Move up'}
+                    >
+                      ↑ Up
+                    </button>
+                    <button
+                      type="button"
+                      disabled={nodeIndex === nodes.length - 1}
+                      onClick={() => moveNode(nodeIndex, 1)}
+                      className="rounded border border-outline-variant px-2 py-1 text-xs font-semibold disabled:opacity-40"
+                    >
+                      ↓ Down
+                    </button>
+                    <button type="button" onClick={() => removeNode(nodeIndex)} className="text-error text-sm font-semibold">Remove</button>
+                  </div>
                 </div>
+
+                {isProject ? (
+                  <div className="space-y-4">
+                    {isFirstPosition && (
+                      <div className="rounded-lg border border-error/50 bg-error-container/60 px-3 py-2 text-xs text-on-error-container">
+                        Project nodes cannot be the first node in a learning path. Move a learning node to Step 1.
+                      </div>
+                    )}
+                    <div className="grid gap-3 md:grid-cols-[120px_1fr]">
+                      <label className="block text-xs font-medium">Order
+                        <input
+                          type="number"
+                          min={2}
+                          value={node.order}
+                          onChange={(event) => updateNode(nodeIndex, { order: Number(event.target.value) })}
+                          className="mt-1 block w-full rounded-md border-gray-300 text-sm"
+                        />
+                      </label>
+                      <label className="block text-xs font-medium">Project *
+                        <select
+                          value={node.projectId ?? ''}
+                          required
+                          onChange={(event) => {
+                            const chosen = availableProjects.find((project) => project.id === event.target.value);
+                            updateNode(nodeIndex, {
+                              projectId: event.target.value || null,
+                              title: chosen?.title ?? 'Project',
+                              project: chosen
+                                ? {
+                                    id: chosen.id,
+                                    slug: chosen.slug,
+                                    title: chosen.title,
+                                    description: chosen.description,
+                                    stage: chosen.stage,
+                                    mode: chosen.mode,
+                                    status: chosen.status,
+                                    roleId: chosen.roleId,
+                                    isAiReviewPilot: chosen.isAiReviewPilot,
+                                    requiresGitHubActionsEvidence: chosen.requiresGitHubActionsEvidence,
+                                  }
+                                : null,
+                            });
+                          }}
+                          className="mt-1 block w-full rounded-md border-gray-300 text-sm"
+                        >
+                          <option value="" disabled>Select a project from Manage Projects...</option>
+                          {selectableProjects.map((project) => (
+                            <option key={project.id} value={project.id}>
+                              [{project.stage.replace('_', '-')}] {project.title} ({project.status}{project.role?.title ? ` · ${project.role.title}` : ' · Shared'})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={node.isProgressionRequirement !== false}
+                          onChange={(event) => updateNode(nodeIndex, { isProgressionRequirement: event.target.checked })}
+                        />
+                        Required for path progression &amp; completion percentage
+                      </label>
+                      <div className="flex items-center gap-3 text-xs font-semibold">
+                        {node.projectId && (
+                          <Link to={`/admin/projects/${node.projectId}/edit`} className="text-primary hover:underline">
+                            Edit project details
+                          </Link>
+                        )}
+                        <Link to="/admin/projects/new" className="text-primary hover:underline">
+                          + Create new project
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <>
                 <div className="grid md:grid-cols-3 gap-3">
-                  <input type="number" value={node.order} onChange={(event) => updateNode(nodeIndex, { order: Number(event.target.value) })} placeholder="Order" className="rounded-md border-gray-300" />
+                  <input type="number" min={1} value={node.order} onChange={(event) => updateNode(nodeIndex, { order: Number(event.target.value) })} placeholder="Order" className="rounded-md border-gray-300" />
                   <input value={node.title} onChange={(event) => updateNode(nodeIndex, { title: event.target.value })} placeholder="Node title" required className="rounded-md border-gray-300" />
                   <input value={node.icon} onChange={(event) => updateNode(nodeIndex, { icon: event.target.value })} placeholder="Material icon" className="rounded-md border-gray-300" />
                 </div>
@@ -319,8 +532,8 @@ export default function PathFormPage() {
                     <div className="rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                       <strong>Assessment impact:</strong>{' '}
                       {nodeVideoAssessments.length > 0
-                        ? `Changing node technologies will keep the attached ResourceAssessment (${nodeVideoAssessments.map((resource) => `${resource.title}: ${assessmentsByResourceId[resource.id].status}`).join(', ')}) attached, drop it to DRAFT for transcript/question bank re-review, and invalidate any learners' IN_PROGRESS attempts. Learners who already completed this node keep their progress.`
-                        : 'Changing node technologies will drop any attached video ResourceAssessment to DRAFT for re-review and invalidate learners’ IN_PROGRESS attempts (already-completed learners keep their progress).'}
+                        ? `Changing node technologies will delete the attached ResourceAssessment (${nodeVideoAssessments.map((resource) => `${resource.title}: ${assessmentsByResourceId[resource.id].status}`).join(', ')}) along with its transcript, question bank, and any IN_PROGRESS learner attempts. Learners who already completed this node keep their progress.`
+                        : 'Changing node technologies will delete any attached video ResourceAssessment, its question bank, and learners’ IN_PROGRESS attempts (already-completed learners keep their progress).'}
                       {isSharedAcrossPaths && ' Because this node is shared across multiple paths, this update applies to all paths using it.'}
                     </div>
                   )}
@@ -355,8 +568,8 @@ export default function PathFormPage() {
                         <div className="rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                           <strong>Assessment impact:</strong>{' '}
                           {hasActiveAssessment
-                            ? `Changing this video URL will keep the ResourceAssessment (${resourceAssessment.status}) attached, drop it to DRAFT for transcript/question bank re-review, and invalidate learners' IN_PROGRESS attempts. Already-completed learners keep their progress.`
-                            : 'Changing this video URL will drop any attached ResourceAssessment to DRAFT for re-review and invalidate learners’ IN_PROGRESS attempts (already-completed learners keep their progress).'}
+                            ? `Changing this video URL will delete the attached ResourceAssessment (${resourceAssessment.status}) along with its transcript, question bank, and any IN_PROGRESS learner attempts. Already-completed learners keep their progress.`
+                            : 'Changing this video URL will delete any attached ResourceAssessment, its question bank, and learners’ IN_PROGRESS attempts (already-completed learners keep their progress).'}
                         </div>
                       )}
                       {typeChangedAwayFromVideo && (
@@ -384,10 +597,49 @@ export default function PathFormPage() {
                   })}
                   <button type="button" onClick={() => updateNode(nodeIndex, { resources: [...node.resources, { id: newId(), title: '', url: '', type: 'VIDEO', isPrimary: !node.resources.some((resource) => resource.type === 'VIDEO') }] })} className="text-sm font-semibold text-primary">+ Add resource</button>
                 </div>
+                  </>
+                )}
               </div>
               );
             })}
-            <button type="button" onClick={() => setNodes((current) => [...current, { id: newId(), order: current.length + 1, title: '', icon: 'school', technologies: [], resources: [] }])} className="w-full py-3 border-2 border-dashed border-outline-variant rounded-lg text-primary font-semibold">+ Add learning node</button>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setNodes((current) => [...current, {
+                  id: newId(),
+                  order: current.length + 1,
+                  nodeType: 'LESSON',
+                  projectId: null,
+                  isProgressionRequirement: true,
+                  title: '',
+                  icon: 'school',
+                  technologies: [],
+                  resources: [],
+                }])}
+                className="w-full py-3 border-2 border-dashed border-outline-variant rounded-lg text-primary font-semibold"
+              >
+                + Add learning node
+              </button>
+              <button
+                type="button"
+                disabled={nodes.length === 0}
+                title={nodes.length === 0 ? 'Add at least one learning node before adding a project node' : 'Add a project node to this learning path'}
+                onClick={() => setNodes((current) => [...current, {
+                  id: newId(),
+                  order: current.length + 1,
+                  nodeType: 'PROJECT',
+                  projectId: null,
+                  isProgressionRequirement: true,
+                  title: 'Project',
+                  icon: 'code_blocks',
+                  technologies: [],
+                  resources: [],
+                }])}
+                className="w-full py-3 border-2 border-dashed border-primary/40 rounded-lg text-primary font-semibold disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                + Add project node
+              </button>
+            </div>
           </section>
           {(resetWarnings.length > 0 || archiveWarnings.length > 0) && (
             <div className="rounded-xl border border-amber-400/70 bg-amber-50 p-4 text-sm text-amber-950 space-y-2">
@@ -400,6 +652,7 @@ export default function PathFormPage() {
               <p className="text-xs text-amber-900">Learners who have already completed/mastered these nodes keep their progress.</p>
             </div>
           )}
+          {stageOrderError && <p className="p-3 rounded-lg bg-error-container text-on-error-container text-sm">{stageOrderError}</p>}
           {error && <p className="p-3 rounded-lg bg-error-container text-on-error-container">{error}</p>}
           <div className="flex justify-end"><button disabled={isLoading} className="bg-primary text-on-primary font-semibold px-6 py-2 rounded-lg disabled:opacity-50">{isLoading ? 'Saving…' : 'Save path'}</button></div>
         </form>

@@ -14,17 +14,12 @@ import { subscribeToProgressUpdates } from '../utils/progressSync';
 interface MyProjectsResponse {
   path: { id: string; title: string };
   projects: PathProjectSummary[];
-}
+} 
 
 const nextActionText = (project: PathProjectSummary) => {
   if (project.status === 'LOCKED') {
-    if (project.nodeTitle) {
-      return project.requireNodeAssessmentBeforeSubmit
-        ? `Complete the ${project.nodeTitle} assessment to unlock this project.`
-        : `Reach ${project.nodeTitle} in your learning path to unlock this project.`;
-    }
     return project.stage === 'FS_1'
-      ? 'Complete all path lessons and FS-0 required projects to unlock FS-1.'
+      ? 'Complete preceding learning milestones and required FS-0 projects to unlock FS-1.'
       : 'Complete the preceding learning path milestones to unlock this project.';
   }
   if (project.status === 'NOT_SUBMITTED') return 'Review the requirements and submit your public GitHub repository.';
@@ -159,7 +154,7 @@ export default function ProjectsPage() {
                       const isLocked = project.status === 'LOCKED';
                       return (
                         <article
-                          key={project.pathProjectId}
+                          key={project.nodeId}
                           className={`flex flex-col justify-between rounded-3xl border p-5 transition-all ${
                             isLocked
                               ? 'border-surface-variant bg-surface-container-low opacity-85'
@@ -189,12 +184,6 @@ export default function ProjectsPage() {
                               <h3 className="text-lg font-semibold text-heading-gray">{project.title}</h3>
                               <p className="mt-1 text-sm leading-6 text-body-gray line-clamp-3">{project.description}</p>
                             </div>
-
-                            {project.nodeTitle && (
-                              <p className="text-xs font-medium text-on-surface-variant">
-                                Associated node: <strong className="text-heading-gray">{project.nodeTitle}</strong>
-                              </p>
-                            )}
 
                             <p className="rounded-xl bg-surface-container-low px-3.5 py-2.5 text-xs leading-5 text-body-gray">
                               {nextActionText(project)}

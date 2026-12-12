@@ -12,6 +12,7 @@ import {
   type RubricCriterion,
   type RubricDimension,
 } from '../../types/project';
+import type { AdminRoleOption } from '../../types/admin';
 import apiClient from '../../utils/auth';
 
 const RUBRIC_DIMENSIONS: RubricDimension[] = [
@@ -49,6 +50,8 @@ export default function ProjectFormPage() {
   const [stage, setStage] = useState<ProjectStage>('FS_0');
   const [mode, setMode] = useState<ProjectMode>('INDIVIDUAL');
   const [status, setStatus] = useState<ProjectStatus>('DRAFT');
+  const [roleId, setRoleId] = useState('');
+  const [roles, setRoles] = useState<AdminRoleOption[]>([]);
   const [isAiReviewPilot, setIsAiReviewPilot] = useState(false);
   const [requiresGitHubActionsEvidence, setRequiresGitHubActionsEvidence] = useState(false);
 
@@ -66,6 +69,11 @@ export default function ProjectFormPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    void apiClient.get<AdminRoleOption[]>('/admin/roles')
+      .then(({ data }) => setRoles(data))
+      .catch(() => {
+        // Non-blocking: admin can still save without a role filter tag.
+      });
     if (!id) return;
     void apiClient.get<AdminProject>(`/admin/projects/${id}`)
       .then(({ data }) => {
@@ -77,6 +85,7 @@ export default function ProjectFormPage() {
         setStage(data.stage);
         setMode(data.mode);
         setStatus(data.status);
+        setRoleId(data.roleId ?? '');
         setIsAiReviewPilot(data.isAiReviewPilot);
         setRequiresGitHubActionsEvidence(data.requiresGitHubActionsEvidence);
         setLearningObjectives(arrayToLines(data.learningObjectives));
@@ -106,6 +115,7 @@ export default function ProjectFormPage() {
       stage,
       mode,
       status,
+      roleId: roleId || null,
       isAiReviewPilot,
       requiresGitHubActionsEvidence,
       learningObjectives: linesToArray(learningObjectives),
@@ -203,6 +213,19 @@ export default function ProjectFormPage() {
                   <option value="DRAFT">Draft</option>
                   <option value="PUBLISHED">Published</option>
                   <option value="ARCHIVED">Archived</option>
+                </select>
+              </label>
+              <label className="block text-sm font-medium sm:col-span-2">
+                Role (optional — used for filtering when adding project nodes to paths)
+                <select
+                  value={roleId}
+                  onChange={(event) => setRoleId(event.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-outline-variant px-3 py-2 text-sm"
+                >
+                  <option value="">Shared across all roles</option>
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.id}>{role.title}</option>
+                  ))}
                 </select>
               </label>
             </div>

@@ -176,12 +176,9 @@ export default function ProjectDetailPage() {
                 <p className="mt-1.5 text-sm leading-6 text-heading-gray">{detail.project.problemStatement}</p>
               </div>
 
-              {detail.association.nodeTitle && (
-                <p className="text-xs text-on-surface-variant">
-                  Path: <strong className="text-heading-gray">{detail.path.title}</strong> · Linked node:{' '}
-                  <strong className="text-heading-gray">{detail.association.nodeTitle}</strong>
-                </p>
-              )}
+              <p className="text-xs text-on-surface-variant">
+                Path: <strong className="text-heading-gray">{detail.path.title}</strong> · Step {detail.association.order}
+              </p>
 
               {detail.project.isAiReviewPilot && (
                 <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-xs leading-5 text-on-surface-variant">
@@ -252,9 +249,9 @@ export default function ProjectDetailPage() {
 
                   {progressStatus === 'LOCKED' && (
                     <div className="rounded-xl bg-surface-container-low p-4 text-sm text-body-gray">
-                      {detail.association.nodeTitle
-                        ? `Complete "${detail.association.nodeTitle}" first to unlock submissions for this project.`
-                        : 'Complete the preceding path nodes and FS-0 milestones to unlock submissions.'}
+                      {detail.association.stage === 'FS_1'
+                        ? 'Complete preceding path milestones and required FS-0 projects to unlock submissions.'
+                        : 'Complete the preceding learning path milestones to unlock submissions for this project.'}
                     </div>
                   )}
 

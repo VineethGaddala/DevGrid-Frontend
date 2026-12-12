@@ -23,7 +23,6 @@ import PathFormPage from './pages/admin/PathFormPage';
 import AssessmentWorkspacePage from './pages/admin/AssessmentWorkspacePage';
 import AdminProjectsPage from './pages/admin/AdminProjectsPage';
 import ProjectFormPage from './pages/admin/ProjectFormPage';
-import AdminPathProjectsPage from './pages/admin/AdminPathProjectsPage';
 import AdminSubmissionsPage from './pages/admin/AdminSubmissionsPage';
 
 // --- Route Protection ---
@@ -127,7 +126,7 @@ const router = createBrowserRouter([
         element: <ProtectedRoute><ProjectsPage /></ProtectedRoute>,
       },
       {
-        path: '/projects/:projectId',
+        path: '/path/projects/:projectId',
         element: <ProtectedRoute><ProjectDetailPage /></ProtectedRoute>,
       },
       {
@@ -189,7 +188,6 @@ const router = createBrowserRouter([
           },
           { path: 'paths/:id/edit', element: <PathFormPage /> },
           { path: 'paths/:pathId/assessments', element: <AssessmentWorkspacePage /> },
-          { path: 'paths/:pathId/projects', element: <AdminPathProjectsPage /> },
           { path: 'projects', element: <AdminProjectsPage /> },
           { path: 'projects/new', element: <ProjectFormPage /> },
           { path: 'projects/:id/edit', element: <ProjectFormPage /> },

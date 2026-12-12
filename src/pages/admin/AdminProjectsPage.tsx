@@ -3,10 +3,13 @@ import { isAxiosError } from 'axios';
 import { Link } from 'react-router-dom';
 import Header from '../../components/Header';
 import { STAGE_LABELS, type AdminProject, type PaginatedResponse, type ProjectStage, type ProjectStatus } from '../../types/project';
+import type { AdminRoleOption } from '../../types/admin';
 import apiClient from '../../utils/auth';
 
 export default function AdminProjectsPage() {
   const [projects, setProjects] = useState<AdminProject[]>([]);
+  const [roles, setRoles] = useState<AdminRoleOption[]>([]);
+  const [roleFilter, setRoleFilter] = useState('');
   const [stageFilter, setStageFilter] = useState<'' | ProjectStage>('');
   const [statusFilter, setStatusFilter] = useState<'' | ProjectStatus>('');
   const [page, setPage] = useState(1);
@@ -16,10 +19,19 @@ export default function AdminProjectsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    void apiClient.get<AdminRoleOption[]>('/admin/roles')
+      .then(({ data }) => setRoles(data))
+      .catch(() => {
+        // Non-blocking: list still works without role filter options.
+      });
+  }, []);
+
+  useEffect(() => {
     let active = true;
     void apiClient.get<PaginatedResponse<AdminProject>>('/admin/projects', {
       params: {
         page,
+        ...(roleFilter ? { roleId: roleFilter } : {}),
         ...(stageFilter ? { stage: stageFilter } : {}),
         ...(statusFilter ? { status: statusFilter } : {}),
       },
@@ -39,7 +51,7 @@ export default function AdminProjectsPage() {
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [page, stageFilter, statusFilter]);
+  }, [page, roleFilter, stageFilter, statusFilter]);
 
   const handleDelete = async (projectId: string) => {
     if (!window.confirm('Delete this project? Projects already attached to paths or submissions cannot be deleted.')) return;
@@ -78,6 +90,20 @@ export default function AdminProjectsPage() {
         </div>
 
         <div className="flex flex-wrap gap-3">
+          <select
+            value={roleFilter}
+            onChange={(event) => {
+              setPage(1);
+              setRoleFilter(event.target.value);
+            }}
+            className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
+          >
+            <option value="">All roles</option>
+            <option value="SHARED">Shared (All roles)</option>
+            {roles.map((role) => (
+              <option key={role.id} value={role.id}>{role.title}</option>
+            ))}
+          </select>
           <select
             value={stageFilter}
             onChange={(event) => {
@@ -124,6 +150,9 @@ export default function AdminProjectsPage() {
                         </span>
                         <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-semibold text-on-surface-variant">
                           {project.status}
+                        </span>
+                        <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-xs font-medium text-on-surface-variant">
+                          {project.role?.title ?? 'Shared'}
                         </span>
                         {project.isAiReviewPilot && (
                           <span className="rounded-full bg-tertiary/15 px-2.5 py-0.5 text-xs font-semibold text-tertiary">

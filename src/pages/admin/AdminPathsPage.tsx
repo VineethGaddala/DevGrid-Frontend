@@ -67,12 +67,6 @@ const AdminPathsPage: React.FC = () => {
                   </div>
                   <div className="flex gap-4">
                     <Link
-                      to={`/admin/paths/${path.id}/projects`}
-                      className="text-primary hover:underline"
-                    >
-                      Projects
-                    </Link>
-                    <Link
                       to={`/admin/paths/${path.id}/assessments`}
                       className="text-primary hover:underline"
                     >

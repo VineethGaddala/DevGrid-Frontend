@@ -192,8 +192,7 @@ export default function AdminSubmissionsPage() {
                     </div>
                     <h2 className="text-lg font-bold text-heading-gray">{item.project.title}</h2>
                     <p className="text-sm text-body-gray">
-                      Student: <strong>{item.student.name}</strong> ({item.student.email}) · Path: {item.pathProject.path.title}
-                      {item.pathProject.node ? ` · Node: ${item.pathProject.node.title}` : ''}
+                      Student: <strong>{item.student.name}</strong> ({item.student.email}) · Path: {item.path.title}
                     </p>
                   </div>
                   <time className="text-xs text-on-surface-variant">{new Date(item.submittedAt).toLocaleString()}</time>

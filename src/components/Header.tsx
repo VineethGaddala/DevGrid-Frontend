@@ -20,9 +20,9 @@ export default function Header() {
     if (item.href === '/peers') {
       return user?.role === 'STUDENT' && user.state !== 'NEW_USER';
     }
-    if (item.href === '/projects') {
-      return user?.state !== 'NEW_USER';
-    }
+    // if (item.href === '/projects') {
+    //   return user?.state !== 'NEW_USER';
+    // }
     return true;
   });
 

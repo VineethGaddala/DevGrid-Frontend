@@ -63,19 +63,15 @@ export interface ProjectSubmissionSummary {
 }
 
 export interface PathProjectSummary {
-  pathProjectId: string;
+  nodeId: string;
   projectId: string;
   slug: string;
   title: string;
   description: string;
   stage: ProjectStage;
   mode: ProjectMode;
-  nodeId: string | null;
-  nodeTitle: string | null;
-  nodeStatus?: string | null;
   order: number;
   isProgressionRequirement: boolean;
-  requireNodeAssessmentBeforeSubmit: boolean;
   isAiReviewPilot: boolean;
   requiresGitHubActionsEvidence?: boolean;
   status: UserProjectStatus;
@@ -108,14 +104,10 @@ export interface ProjectDetailResponse {
     requiresGitHubActionsEvidence: boolean;
   };
   association: {
-    pathProjectId: string;
-    nodeId: string | null;
-    nodeTitle: string | null;
-    nodeStatus: string | null;
+    nodeId: string;
     order: number;
     stage: ProjectStage;
     isProgressionRequirement: boolean;
-    requireNodeAssessmentBeforeSubmit: boolean;
   };
   progress: {
     id: string;
@@ -149,58 +141,20 @@ export interface AdminProject {
   stage: ProjectStage;
   mode: ProjectMode;
   status: ProjectStatus;
+  roleId: string | null;
+  role?: { id: string; title: string } | null;
   isAiReviewPilot: boolean;
   requiresGitHubActionsEvidence: boolean;
   createdAt: string;
   updatedAt: string;
   counts?: { pathLinks: number; submissions: number };
   pathLinks?: Array<{
-    id: string;
+    nodeId: string;
     pathId: string;
-    nodeId: string | null;
     order: number;
     stage: ProjectStage;
     isProgressionRequirement: boolean;
     path: { id: string; title: string };
-    node: { id: string; title: string } | null;
-  }>;
-}
-
-export interface AdminPathProjectsResponse {
-  path: {
-    id: string;
-    title: string;
-    roleId: string;
-    nodes: Array<{ id: string; title: string; order: number }>;
-  };
-  pathProjects: Array<{
-    id: string;
-    projectId: string;
-    nodeId: string | null;
-    order: number;
-    stage: ProjectStage;
-    isProgressionRequirement: boolean;
-    requireNodeAssessmentBeforeSubmit: boolean;
-    submissionCount: number;
-    project: {
-      id: string;
-      slug: string;
-      title: string;
-      stage: ProjectStage;
-      status: ProjectStatus;
-      mode: ProjectMode;
-      isAiReviewPilot: boolean;
-    };
-    node: { id: string; title: string } | null;
-  }>;
-  availableProjects: Array<{
-    id: string;
-    slug: string;
-    title: string;
-    stage: ProjectStage;
-    status: ProjectStatus;
-    mode: ProjectMode;
-    isAiReviewPilot: boolean;
   }>;
 }
 
@@ -222,13 +176,8 @@ export interface AdminSubmissionRow {
   reviewedAt: string | null;
   student: { id: string; email: string; name: string };
   project: { id: string; title: string; stage: ProjectStage; isAiReviewPilot: boolean };
-  pathProject: {
-    id: string;
-    order: number;
-    isProgressionRequirement: boolean;
-    path: { id: string; title: string };
-    node: { id: string; title: string } | null;
-  };
+  path: { id: string; title: string };
+  nodeId: string;
 }
 
 export interface PaginatedResponse<T> {
