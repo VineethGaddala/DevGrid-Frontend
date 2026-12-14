@@ -3,20 +3,27 @@ import { isAxiosError } from 'axios';
 import { useNavigate, useParams } from 'react-router-dom';
 import AI_Assistant from '../components/AI_Assistant';
 import Header from '../components/Header';
+import MinimalYouTubePlayer from '../components/MinimalYouTubePlayer';
 import type { AssessmentStatus } from '../types/assessment';
 import type { LearningNode, LearningResource } from '../types/learningPath';
 import apiClient from '../utils/auth';
 
-const getYouTubeEmbedUrl = (url: string | null): string | null => {
+const getYouTubeVideoId = (url: string | null): string | null => {
   if (!url) return null;
   try {
     const parsed = new URL(url);
-    const videoId = parsed.hostname === 'youtu.be'
-      ? parsed.pathname.slice(1)
-      : parsed.hostname.includes('youtube.com') ? parsed.searchParams.get('v') : null;
-    return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+    if (parsed.hostname === 'youtu.be') {
+      return parsed.pathname.slice(1) || null;
+    }
+    if (parsed.hostname.includes('youtube.com')) {
+      const watchId = parsed.searchParams.get('v');
+      if (watchId) return watchId;
+      const pathMatch = parsed.pathname.match(/^\/(?:embed|shorts)\/([^/?#]+)/);
+      return pathMatch?.[1] ?? null;
+    }
+    return null;
   } catch {
-    return url.length === 11 && !url.includes('/') ? `https://www.youtube.com/embed/${url}` : null;
+    return url.length === 11 && !url.includes('/') ? url : null;
   }
 };
 
@@ -69,7 +76,7 @@ export default function ResourcePage() {
     return () => { active = false; };
   }, [navigate, nodeId]);
 
-  const embedUrl = getYouTubeEmbedUrl(primaryVideo?.url ?? null);
+  const youtubeVideoId = getYouTubeVideoId(primaryVideo?.url ?? null);
   const openAssessment = () => {
     if (assessment?.assessmentId && primaryVideo) {
       navigate(`/assessments/${nodeId}/${primaryVideo.id}`, { state: { assessmentId: assessment.assessmentId, nodeTitle: node?.title } });
@@ -91,13 +98,11 @@ export default function ResourcePage() {
               <div className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant flex items-center justify-center">Loading video…</div>
             ) : error ? (
               <div className="p-4 bg-error-container text-on-error-container rounded-card border border-error">{error}</div>
-            ) : embedUrl ? (
-              <iframe
-                className="w-full aspect-video bg-surface-container-low rounded-card border border-outline-variant shadow-sm"
-                src={embedUrl}
+            ) : youtubeVideoId ? (
+              <MinimalYouTubePlayer
+                key={youtubeVideoId}
+                videoId={youtubeVideoId}
                 title={primaryVideo?.title ?? node?.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
               />
             ) : primaryVideo ? (
               <video className="w-full aspect-video bg-black rounded-card border border-outline-variant shadow-sm" src={primaryVideo.url} controls />

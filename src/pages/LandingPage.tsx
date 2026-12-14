@@ -1,16 +1,31 @@
+import { useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { MouseEvent } from 'react';
+import DevGridName from '../assets/devgrid_name2_bg_null.svg';
+import '../styles/landing.css';
+import {
+  authoritySignals,
+  careerPaths,
+  failureRisks,
+  guidePillars,
+  heroPathPreviews,
+  navLinks,
+  problemPoints,
+  processSteps,
+  successOutcomes,
+} from '../data/landingContent';
 import { getAccessToken } from '../utils/auth';
-// import  DevGridLogo  from '../assets/DevGrid Design svg .svg';
-import  DevGridName  from '../assets/devgrid_name2_bg_null.svg';
 
-
-const scrollToSection = (event: MouseEvent<HTMLAnchorElement>, sectionId: string) => {
+const scrollToSection = (
+  event: MouseEvent<HTMLAnchorElement>,
+  sectionId: string,
+  onNavigate?: () => void,
+) => {
   event.preventDefault();
+  onNavigate?.();
   const target = document.getElementById(sectionId);
   if (!target) return;
 
-  const destination = target.getBoundingClientRect().top + window.scrollY - 76;
+  const destination = Math.max(0, target.getBoundingClientRect().top + window.scrollY - 76);
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     window.scrollTo(0, destination);
     return;
@@ -18,11 +33,11 @@ const scrollToSection = (event: MouseEvent<HTMLAnchorElement>, sectionId: string
 
   const start = window.scrollY;
   const distance = destination - start;
-  const duration = 900;
+  const duration = 750;
   const startedAt = performance.now();
-  const easeInOutCubic = (progress: number) => progress < 0.5
+  const easeInOutCubic = (progress: number) => (progress < 0.5
     ? 4 * progress * progress * progress
-    : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+    : 1 - Math.pow(-2 * progress + 2, 3) / 2);
 
   const animate = (now: number) => {
     const progress = Math.min((now - startedAt) / duration, 1);
@@ -33,222 +48,519 @@ const scrollToSection = (event: MouseEvent<HTMLAnchorElement>, sectionId: string
   requestAnimationFrame(animate);
 };
 
-const roles = [
-  { icon: 'data_object', title: 'Frontend Developer', skills: ['React', 'TypeScript', 'UI Systems'], tone: 'blue' },
-  { icon: 'dns', title: 'Backend Developer', skills: ['Node.js', 'APIs', 'Databases'], tone: 'violet' },
-  { icon: 'monitoring', title: 'Data Analyst', skills: ['SQL', 'Python', 'Dashboards'], tone: 'green' },
-];
-
-const steps = [
-  { number: '01', icon: 'explore', title: 'Understand the roles', copy: 'See what different IT careers involve, the skills they use, and where each role can take you.' },
-  { number: '02', icon: 'compare_arrows', title: 'Compare your options', copy: 'Weigh specializations by salary range, companies hiring, and market demand before you choose.' },
-  { number: '03', icon: 'route', title: 'Learn with direction', copy: 'Follow an ordered path with curated resources, clear milestones, progress tracking, and a community learning toward similar goals.' },
-];
-
 export default function LandingPage() {
   const isSignedIn = Boolean(getAccessToken());
   const primaryHref = isSignedIn ? '/home' : '/signup';
-  const primaryLabel = isSignedIn ? 'Go to dashboard' : 'Start learning free';
+  const primaryLabel = isSignedIn ? 'Go to Dashboard' : 'Start Your Journey';
+  const navCtaLabel = isSignedIn ? 'Dashboard' : 'Start Your Journey';
+
+  const [selectedPreviewId, setSelectedPreviewId] = useState<'fullstack' | 'ai' | 'ml'>('fullstack');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const activePreview = heroPathPreviews.find((item) => item.id === selectedPreviewId) ?? heroPathPreviews[0];
 
   return (
     <div className="landing-page">
       <header className="landing-nav">
         <div className="landing-shell landing-nav-inner">
-          <Link to="/" className="auth-brand" aria-label="Back to DevGrid home">
-            <img
-              alt="DevGrid Logo"
-              className="h-8 w-24 object-contain rounded-md"
-              src={DevGridName}
-            />
+          <Link to="/" className="landing-nav-brand" aria-label="Back to DevGrid home">
+            <img alt="DevGrid" src={DevGridName} />
           </Link>
 
           <nav className="landing-nav-links" aria-label="Main navigation">
-            <a href="#how-it-works" onClick={(event) => scrollToSection(event, 'how-it-works')}>How it works</a>
-            <a href="#paths" onClick={(event) => scrollToSection(event, 'paths')}>Career paths</a>
-            <a href="#why-devgrid" onClick={(event) => scrollToSection(event, 'why-devgrid')}>Why DevGrid</a>
+            {navLinks.map((item) => (
+              <a
+                key={item.href}
+                href={`#${item.href}`}
+                onClick={(event) => scrollToSection(event, item.href)}
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
 
           <div className="landing-nav-actions">
-            {!isSignedIn && <Link to="/login" className="landing-login">Log in</Link>}
+            {!isSignedIn && (
+              <Link to="/login" className="landing-login">
+                Log in
+              </Link>
+            )}
             <Link to={primaryHref} className="landing-button landing-button-small">
-              {isSignedIn ? 'Dashboard' : 'Get started'}
+              {navCtaLabel}
               <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
             </Link>
+            <button
+              type="button"
+              className="landing-menu-toggle"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="landing-mobile-menu"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                {mobileMenuOpen ? 'close' : 'menu'}
+              </span>
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <div id="landing-mobile-menu" className="landing-mobile-menu">
+            <div className="landing-shell landing-mobile-menu-inner">
+              {navLinks.map((item) => (
+                <a
+                  key={item.href}
+                  href={`#${item.href}`}
+                  onClick={(event) => scrollToSection(event, item.href, () => setMobileMenuOpen(false))}
+                >
+                  {item.label}
+                </a>
+              ))}
+              {!isSignedIn && (
+                <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
+                  Log in
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
       <main>
+        {/* 1. HERO: Character, Core Positioning, Primary & Secondary CTA, Interactive Path Preview */}
         <section className="landing-hero">
-          <div className="landing-hero-glow landing-hero-glow-one" />
-          <div className="landing-hero-glow landing-hero-glow-two" />
+          <div className="landing-hero-glow landing-hero-glow-one" aria-hidden="true" />
+          <div className="landing-hero-glow landing-hero-glow-two" aria-hidden="true" />
+
           <div className="landing-shell landing-hero-grid">
             <div className="landing-hero-copy">
               <div className="landing-eyebrow">
                 <span><i /></span>
-                Career clarity, from first question to first milestone
+                Career clarity &amp; skill validation for aspiring engineers
               </div>
-              <h1 className="text-xl">Get top-tier learning experience</h1>
+
+              <h1>Don&apos;t just learn technology. Build your career.</h1>
+
               <p className="landing-hero-lede">
-                Explore IT roles. Compare specializations by salary, hiring companies, and demand. Then follow a structured learning path with resources, progress, and peers beside you.
+                DevGrid helps aspiring tech professionals turn career ambitions into practical, measurable progress. Follow structured career paths, build meaningful projects, and validate your readiness.
               </p>
+
               <div className="landing-hero-actions">
                 <Link to={primaryHref} className="landing-button landing-button-primary">
                   {primaryLabel}
                   <span className="material-symbols-outlined" aria-hidden="true">arrow_outward</span>
                 </Link>
-                <a href="#paths" className="landing-text-link" onClick={(event) => scrollToSection(event, 'paths')}>
-                  Explore roles and paths
+                <a
+                  href="#paths"
+                  className="landing-button landing-button-secondary"
+                  onClick={(event) => scrollToSection(event, 'paths')}
+                >
+                  Explore Career Paths
                   <span className="material-symbols-outlined" aria-hidden="true">south</span>
                 </a>
               </div>
+
               <div className="landing-proof">
                 <div className="landing-avatars" aria-hidden="true">
-                  <span>AK</span><span>JR</span><span>SM</span><span>+</span>
+                  <span>FS</span>
+                  <span>AI</span>
+                  <span>ML</span>
+                  <span>+</span>
                 </div>
-                <p><strong>Built for students finding their way into tech</strong><br />clear choices, steady progress</p>
+                <p>
+                  <strong>Built for aspiring Full-Stack, AI &amp; ML professionals</strong>
+                  <br />
+                  Structured roadmaps, real projects, and measurable milestones—not another tutorial queue.
+                </p>
               </div>
             </div>
 
-            <div className="path-preview-wrap" aria-label="Example frontend developer learning path">
-              <div className="path-float path-float-top">
-                <span className="material-symbols-outlined" aria-hidden="true">local_fire_department</span>
-                <div><strong>12 day streak</strong><small>Keep the momentum</small></div>
-              </div>
+            <div className="path-preview-wrap" aria-label="Interactive career roadmap preview">
               <div className="path-preview">
                 <div className="path-preview-topbar">
-                  <div><span /><span /><span /></div>
-                  <p>A sample learning path</p>
-                  <span className="material-symbols-outlined" aria-hidden="true">more_horiz</span>
+                  <div className="path-preview-dots" aria-hidden="true">
+                    <span /><span /><span />
+                  </div>
+                  <div className="path-preview-tabs" role="tablist" aria-label="Preview career tracks">
+                    {heroPathPreviews.map((track) => {
+                      const isActive = track.id === activePreview.id;
+                      return (
+                        <button
+                          key={track.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          className={`path-preview-tab ${isActive ? 'is-active' : ''}`}
+                          onClick={() => setSelectedPreviewId(track.id)}
+                        >
+                          {track.tabLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="path-preview-body">
+
+                <div className="path-preview-body" role="tabpanel" aria-label={`${activePreview.roleTitle} sample path`}>
                   <div className="path-preview-heading">
                     <div>
-                      <span className="path-label">Career path</span>
-                      <h2>Frontend Developer</h2>
+                      <span className="path-label">Career path roadmap</span>
+                      <h2>{activePreview.roleTitle}</h2>
                     </div>
-                    <div className="path-percent"><strong>38%</strong><span>complete</span></div>
+                    <div className="path-percent">
+                      <strong>{activePreview.readinessPercent}%</strong>
+                      <span>{activePreview.readinessNote}</span>
+                    </div>
                   </div>
-                  <div className="path-progress"><span /></div>
+
+                  <div className="path-progress" aria-hidden="true">
+                    <span style={{ width: `${activePreview.readinessPercent}%` }} />
+                  </div>
+
                   <div className="path-nodes">
-                    <div className="path-node completed">
-                      <span className="path-node-icon material-symbols-outlined">check</span>
-                      <div><small>FOUNDATIONS</small><strong>HTML &amp; semantic web</strong><p>6 lessons complete</p></div>
-                      <span className="material-symbols-outlined path-node-end">verified</span>
-                    </div>
-                    <div className="path-node active">
-                      <span className="path-node-icon material-symbols-outlined">code</span>
-                      <div><small>IN PROGRESS</small><strong>JavaScript essentials</strong><p>8 of 12 lessons complete</p></div>
-                      <span className="path-node-arrow material-symbols-outlined">arrow_forward</span>
-                    </div>
-                    <div className="path-node locked">
-                      <span className="path-node-icon material-symbols-outlined">lock</span>
-                      <div><small>UP NEXT</small><strong>React &amp; UI patterns</strong><p>Unlocks after JavaScript</p></div>
-                    </div>
+                    {activePreview.milestones.map((node) => (
+                      <div key={node.title} className={`path-node ${node.status}`}>
+                        <span className="path-node-icon material-symbols-outlined" aria-hidden="true">
+                          {node.icon}
+                        </span>
+                        <div>
+                          <small>{node.stage}</small>
+                          <strong>{node.title}</strong>
+                          <p>{node.detail}</p>
+                        </div>
+                        {node.status === 'completed' && (
+                          <span className="material-symbols-outlined path-node-end" aria-hidden="true">
+                            verified
+                          </span>
+                        )}
+                        {node.status === 'active' && (
+                          <span className="material-symbols-outlined path-node-arrow" aria-hidden="true">
+                            arrow_forward
+                          </span>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
-              <div className="path-float path-float-bottom">
-                <span className="path-score">92</span>
-                <div><strong>Assessment passed</strong><small>JavaScript fundamentals</small></div>
-                <span className="material-symbols-outlined" aria-hidden="true">celebration</span>
+
+              <div className="path-preview-badges">
+                <div className="path-badge-card">
+                  <span className="path-badge-icon is-verified">
+                    <span className="material-symbols-outlined" aria-hidden="true">verified</span>
+                  </span>
+                  <div>
+                    <strong>{activePreview.badgeTopTitle}</strong>
+                    <small>{activePreview.badgeTopSubtitle}</small>
+                  </div>
+                </div>
+                <div className="path-badge-card">
+                  <span className="path-badge-icon is-project">
+                    <span className="material-symbols-outlined" aria-hidden="true">code_blocks</span>
+                  </span>
+                  <div>
+                    <strong>{activePreview.badgeBottomTitle}</strong>
+                    <small>{activePreview.badgeBottomSubtitle}</small>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="landing-signal-strip" aria-label="DevGrid benefits">
-          <div className="landing-shell">
-            <p>From career awareness to real progress.</p>
+        {/* AUTHORITY STRIP */}
+        <section className="landing-signal-strip" aria-label="How DevGrid guides career progress">
+          <div className="landing-shell landing-signal-strip-inner">
+            <p>Turn career ambition into measurable progress.</p>
             <div className="landing-signals">
-              <span><i className="material-symbols-outlined">route</i>Structured roadmaps</span>
-              <span><i className="material-symbols-outlined">smart_display</i>Curated resources</span>
-              <span><i className="material-symbols-outlined">quiz</i>Skill assessments</span>
-              <span><i className="material-symbols-outlined">groups</i>Peer community</span>
+              {authoritySignals.map((signal) => (
+                <span key={signal.label}>
+                  <i className="material-symbols-outlined" aria-hidden="true">{signal.icon}</i>
+                  {signal.label}
+                </span>
+              ))}
             </div>
           </div>
         </section>
 
-        <section className="landing-section landing-how" id="how-it-works">
+        {/* 2. PROBLEM & FAILURE STAKES */}
+        <section className="landing-section landing-problem" id="problem">
           <div className="landing-shell">
             <div className="landing-section-heading">
-              <div><span className="landing-kicker">A clear sequence</span><h2>Understand the work.<br />Choose your path.</h2></div>
-              <p>DevGrid takes you from exploring the field to learning with purpose, one decision and milestone at a time.</p>
+              <div>
+                <span className="landing-kicker">The Real Challenge</span>
+                <h2>
+                  Learning technology shouldn&apos;t feel like wandering through an endless maze.
+                </h2>
+              </div>
+              <p>
+                You do not want another bookmark folder of half-watched tutorials. You want real career progress—and clarity on whether your effort is actually moving you closer to becoming job-ready.
+              </p>
             </div>
-            <div className="landing-steps">
-              {steps.map((step) => (
-                <article key={step.number} className="landing-step-card">
-                  <span className="landing-step-number">{step.number}</span>
-                  <span className="landing-step-icon material-symbols-outlined" aria-hidden="true">{step.icon}</span>
-                  <h3>{step.title}</h3>
-                  <p>{step.copy}</p>
+
+            <div className="landing-problem-layout">
+              <div className="landing-problem-list">
+                {problemPoints.map((point) => (
+                  <article key={point.title} className="landing-problem-card">
+                    <span className="landing-problem-icon material-symbols-outlined" aria-hidden="true">
+                      {point.icon}
+                    </span>
+                    <div>
+                      <h3>{point.title}</h3>
+                      <p>{point.description}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <aside className="landing-failure-card" aria-label="What happens without a structured path">
+                <span className="landing-failure-kicker">What&apos;s at stake</span>
+                <h3>Don&apos;t let endless learning become a substitute for actual career progress.</h3>
+                <p className="landing-failure-intro">
+                  Without structure and skill validation, motivated learners risk:
+                </p>
+                <ul>
+                  {failureRisks.map((risk) => (
+                    <li key={risk}>
+                      <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                      <span>{risk}</span>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. SOLUTION / GUIDE: Empathy + Differentiation + Authority */}
+        <section className="landing-section landing-solution" id="solution">
+          <div className="landing-shell">
+            <div className="landing-solution-header">
+              <div className="landing-empathy-block">
+                <span className="landing-kicker">Your Structured Guide</span>
+                <h2>
+                  We understand how confusing it can be to navigate tech and figure out what to learn next.
+                </h2>
+              </div>
+
+              <div className="landing-positioning-box">
+                <p className="landing-positioning-title">Built for transformation, not passive watching</p>
+                <p>
+                  DevGrid is not just another course aggregator, static roadmap list, or generic progress tracker. It connects role clarity, ordered milestones, hands-on projects, and validation in one guided workflow.
+                </p>
+              </div>
+            </div>
+
+            <div className="landing-guide-grid">
+              {guidePillars.map((pillar, index) => (
+                <article
+                  key={pillar.title}
+                  className={`landing-guide-card ${index < 2 ? 'is-featured' : ''}`}
+                >
+                  <div className="landing-guide-top">
+                    <span className="landing-guide-icon material-symbols-outlined" aria-hidden="true">
+                      {pillar.icon}
+                    </span>
+                    <span className="landing-guide-tag">{pillar.tag}</span>
+                  </div>
+                  <h3>{pillar.title}</h3>
+                  <p>{pillar.description}</p>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
+        {/* 4. CAREER PATHS: Full-Stack Developer, AI Engineer, ML Engineer */}
         <section className="landing-section landing-paths" id="paths">
           <div className="landing-shell">
             <div className="landing-section-heading landing-section-heading-light">
-              <div><span className="landing-kicker">Make an informed choice</span><h2>Know the role.<br />Compare the paths.</h2></div>
-              <p>Explore what each specialization teaches and compare practical details like salary range, hiring firms, and market demand before choosing a direction.</p>
+              <div>
+                <span className="landing-kicker">Career Paths</span>
+                <h2>
+                  Choose a role.
+                  <br />
+                  Follow a path built for readiness.
+                </h2>
+              </div>
+              <p>
+                Select a high-impact direction—and follow ordered skills, meaningful project builds, and skill validations designed to demonstrate what you can actually engineer.
+              </p>
             </div>
+
             <div className="landing-role-grid">
-              {roles.map((role) => (
-                <article key={role.title} className={`landing-role-card landing-role-${role.tone}`}>
-                  <div className="landing-role-icon"><span className="material-symbols-outlined">{role.icon}</span></div>
-                  <p className="landing-role-label">ROLE EXAMPLE</p>
+              {careerPaths.map((role) => (
+                <article key={role.id} className={`landing-role-card landing-role-${role.tone}`}>
+                  <div className="landing-role-top">
+                    <div className="landing-role-icon">
+                      <span className="material-symbols-outlined" aria-hidden="true">{role.icon}</span>
+                    </div>
+                    <p className="landing-role-label">{role.category}</p>
+                  </div>
+
                   <h3>{role.title}</h3>
-                  <div className="landing-role-skills">{role.skills.map(skill => <span key={skill}>{skill}</span>)}</div>
-                  <Link to={isSignedIn ? '/roles' : '/signup'} aria-label={`Explore ${role.title} path`}>
-                    Explore path <span className="material-symbols-outlined">arrow_forward</span>
+                  <p className="landing-role-summary">{role.summary}</p>
+
+                  <div className="landing-role-skills">
+                    {role.skills.map((skill) => (
+                      <span key={skill}>{skill}</span>
+                    ))}
+                  </div>
+
+                  <p className="landing-role-track">
+                    <span className="material-symbols-outlined" aria-hidden="true">timeline</span>
+                    {role.milestoneTrack}
+                  </p>
+
+                  <Link to={isSignedIn ? '/roles' : '/signup'} aria-label={`Start ${role.title} path`}>
+                    {isSignedIn ? `Explore ${role.title}` : `Start ${role.title} path`}
+                    <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
                   </Link>
                 </article>
               ))}
             </div>
+
             <div className="landing-paths-footnote">
-              <span className="material-symbols-outlined">add_circle</span>
-              Choose with context, then follow a path built around the skills that matter.
+              <span className="material-symbols-outlined" aria-hidden="true">compare_arrows</span>
+              Compare specializations inside DevGrid by required skills, complexity, and market demand before locking in your roadmap.
             </div>
           </div>
         </section>
 
-        <section className="landing-section landing-why" id="why-devgrid">
+        {/* 5. PROCESS: 3-Step Plan */}
+        <section className="landing-section landing-process" id="process">
+          <div className="landing-shell">
+            <div className="landing-section-heading">
+              <div>
+                <span className="landing-kicker">Your 3-Step Plan</span>
+                <h2>
+                  A clear process from learning to demonstrable capability.
+                </h2>
+              </div>
+              <p>
+                Stop guessing what comes next. DevGrid gives you a focused three-step cadence that turns study hours into validated engineering proof.
+              </p>
+            </div>
+
+            <div className="landing-steps">
+              {processSteps.map((step) => (
+                <article key={step.number} className="landing-step-card">
+                  <div className="landing-step-header">
+                    <span className="landing-step-icon material-symbols-outlined" aria-hidden="true">
+                      {step.icon}
+                    </span>
+                    <span className="landing-step-number">{step.number}</span>
+                  </div>
+                  <h3>{step.title}</h3>
+                  <p className="landing-step-lead">{step.copy}</p>
+                  <p className="landing-step-detail">{step.detail}</p>
+                </article>
+              ))}
+            </div>
+
+            <div className="landing-process-cta">
+              <Link to={primaryHref} className="landing-button landing-button-primary">
+                {primaryLabel}
+                <span className="material-symbols-outlined" aria-hidden="true">arrow_outward</span>
+              </Link>
+              <a
+                href="#outcomes"
+                className="landing-inline-link"
+                onClick={(event) => scrollToSection(event, 'outcomes')}
+              >
+                See what career-ready progress looks like
+                <span className="material-symbols-outlined" aria-hidden="true">south</span>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. TRANSFORMATION / SUCCESS */}
+        <section className="landing-section landing-why" id="outcomes">
           <div className="landing-shell landing-why-grid">
             <div className="landing-quote-panel">
-              <div className="landing-quote-mark">&ldquo;</div>
-              <blockquote>A clear path into tech should not depend on where you study.</blockquote>
-              <p>DevGrid brings career context, structured learning, and shared progress into one digital environment.</p>
+              <div className="landing-quote-mark" aria-hidden="true">&ldquo;</div>
+              <blockquote>
+                From being overwhelmed by what to learn to confidently building the skills needed for a technology career.
+              </blockquote>
+              <p>
+                DevGrid helps replace scattered effort with structured milestones, practical projects, and clear visibility into your career readiness.
+              </p>
               <div className="landing-mini-path" aria-hidden="true">
-                <span className="done">1</span><i /><span className="done">2</span><i /><span className="current">3</span><i /><span>4</span>
+                <div className="landing-mini-node">
+                  <span className="done">01</span>
+                  <small>Path</small>
+                </div>
+                <i />
+                <div className="landing-mini-node">
+                  <span className="done">02</span>
+                  <small>Milestones</small>
+                </div>
+                <i />
+                <div className="landing-mini-node">
+                  <span className="current">03</span>
+                  <small>Projects</small>
+                </div>
+                <i />
+                <div className="landing-mini-node">
+                  <span>04</span>
+                  <small>Validated</small>
+                </div>
               </div>
             </div>
+
             <div className="landing-why-copy">
-              <span className="landing-kicker">Built for more students</span>
-              <h2>A stronger start,<br />wherever you study.</h2>
-              <p>Students deserve more than scattered tutorials and guesswork. DevGrid is building a connected learning environment with the guidance, structure, and peer momentum that help turn ambition into progress.</p>
+              <span className="landing-kicker">Where This Leads</span>
+              <h2>Build real confidence through measurable progress.</h2>
+              <p>
+                Instead of wondering whether tutorials are adding up, step forward with tangible skills, completed software builds, and proof you can explain clearly.
+              </p>
               <ul>
-                <li><span className="material-symbols-outlined">check</span><div><strong>See the possibilities</strong><p>Understand the roles and specializations available in tech.</p></div></li>
-                <li><span className="material-symbols-outlined">check</span><div><strong>Know what to learn next</strong><p>Move through an ordered curriculum with clear milestones.</p></div></li>
-                <li><span className="material-symbols-outlined">check</span><div><strong>Make progress together</strong><p>Track your growth and connect with learners on a similar path.</p></div></li>
+                {successOutcomes.map((outcome) => (
+                  <li key={outcome.title}>
+                    <span className="material-symbols-outlined" aria-hidden="true">check</span>
+                    <div>
+                      <strong>{outcome.title}</strong>
+                      <p>{outcome.description}</p>
+                    </div>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
         </section>
 
-        <section className="landing-cta">
+        {/* 7. FINAL CTA */}
+        <section className="landing-cta" id="start">
           <div className="landing-shell landing-cta-inner">
             <div>
-              <span className="landing-kicker">Your next chapter starts here</span>
-              <h2>Start with a role.<br />Build toward it.</h2>
+              <span className="landing-kicker">Ready to Build</span>
+              <h2>
+                Don&apos;t just learn technology.
+                <br />
+                Build your career.
+              </h2>
             </div>
+
             <div className="landing-cta-action">
-              <p>Explore the work, compare your options, and take the first step on a structured path.</p>
-              <Link to={primaryHref} className="landing-button landing-button-white">
-                {primaryLabel}<span className="material-symbols-outlined">arrow_outward</span>
-              </Link>
-              {!isSignedIn && <small>No credit card. No commitment. Just a clear next step.</small>}
+              <p>
+                Follow structured career paths, build practical skills, complete meaningful projects, and track your progress toward becoming a confident technology professional.
+              </p>
+              <div className="landing-cta-buttons">
+                <Link to={primaryHref} className="landing-button landing-button-white">
+                  {primaryLabel}
+                  <span className="material-symbols-outlined" aria-hidden="true">arrow_outward</span>
+                </Link>
+                <a
+                  href="#paths"
+                  className="landing-button landing-button-outline-light"
+                  onClick={(event) => scrollToSection(event, 'paths')}
+                >
+                  Explore Career Paths
+                </a>
+              </div>
+              {!isSignedIn && (
+                <small>Free to start. Clear structure from your first milestone onward.</small>
+              )}
             </div>
           </div>
         </section>
@@ -256,12 +568,23 @@ export default function LandingPage() {
 
       <footer className="landing-footer">
         <div className="landing-shell landing-footer-inner">
-          <div className="landing-brand landing-brand-footer">
-            <span className="landing-brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-            <span>Dev<span>Grid</span></span>
+          <div className="landing-footer-brand-wrap">
+            <div className="landing-brand landing-brand-footer">
+              <span className="landing-brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
+              <span>Dev<span>Grid</span></span>
+            </div>
+            <p>Turn career ambitions into practical, measurable progress.</p>
           </div>
-          <p>Career clarity and structured learning, wherever you study.</p>
-          <div><Link to="/login">Log in</Link><Link to="/signup">Create account</Link></div>
+
+          <nav className="landing-footer-links" aria-label="Footer navigation">
+            <a href="#problem" onClick={(event) => scrollToSection(event, 'problem')}>The Problem</a>
+            <a href="#solution" onClick={(event) => scrollToSection(event, 'solution')}>Why DevGrid</a>
+            <a href="#paths" onClick={(event) => scrollToSection(event, 'paths')}>Career Paths</a>
+            <a href="#process" onClick={(event) => scrollToSection(event, 'process')}>How It Works</a>
+            {!isSignedIn && <Link to="/login">Log in</Link>}
+            <Link to={primaryHref}>{primaryLabel}</Link>
+          </nav>
+
           <small>&copy; {new Date().getFullYear()} DevGrid</small>
         </div>
       </footer>
