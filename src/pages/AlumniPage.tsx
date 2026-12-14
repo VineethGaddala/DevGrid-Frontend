@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import type { AlumniResponse, Pagination, PeerAlumnus } from '../types/peer';
-import apiClient, { getAccessToken } from '../utils/auth';
+import apiClient, { apiBaseUrl, getAccessToken, refreshAccessToken } from '../utils/auth';
 
 export default function AlumniPage() {
   const [roleTitle, setRoleTitle] = useState('Role');
@@ -49,10 +49,15 @@ export default function AlumniPage() {
       try {
         const token = getAccessToken();
         if (!token) return;
-        const response = await fetch('/api/peers/stream', {
+        const response = await fetch(`${apiBaseUrl}/peers/stream`, {
           headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+          credentials: 'include',
           signal: controller.signal,
         });
+        if (response.status === 401) {
+          await refreshAccessToken();
+          throw new Error('Alumni stream token refreshed.');
+        }
         if (!response.ok || !response.body) throw new Error('Peer stream unavailable.');
         const reader = response.body.getReader();
         const decoder = new TextDecoder();

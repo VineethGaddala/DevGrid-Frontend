@@ -1,9 +1,12 @@
+import { useSyncExternalStore } from 'react';
 import { jwtDecode } from 'jwt-decode';
-import axios from 'axios'; 
+import axios, { isAxiosError } from 'axios';
 import type { DecodedTokenPayload, RefreshQueueItem } from '../types/authTypes';
 
 // --- Token Management and Refresh Logic ---
 const TOKEN_KEY = 'devgrid_access_token';
+const TOKEN_CHANGED_EVENT = 'devgrid:access-token-changed';
+
 /**
  * Stores the access token in localStorage.
  * If the token is null, it removes it from storage.
@@ -14,43 +17,110 @@ export const setAccessToken = (token: string | null) => {
   } else {
     localStorage.removeItem(TOKEN_KEY);
   }
-  window.dispatchEvent(new Event('devgrid:access-token-changed'));
+  window.dispatchEvent(new Event(TOKEN_CHANGED_EVENT));
 };
 
 /**
- * Retrieves the access token from localStorage.
+ * Indicates whether a token string exists in localStorage (even if expired).
+ * Cleared only on explicit logout or confirmed 401/403 refresh rejection.
+ */
+export const hasStoredSessionToken = (): boolean => Boolean(localStorage.getItem(TOKEN_KEY));
+
+/**
+ * Retrieves the access token from localStorage if present and not expired.
+ * Does not mutate localStorage so expired-session detection can trigger a refresh.
  */
 export const getAccessToken = (): string | null => {
   const token = localStorage.getItem(TOKEN_KEY);
-  if (token && isTokenExpired(token)) {
-    localStorage.removeItem(TOKEN_KEY);
+  if (!token || isTokenExpired(token)) {
     return null;
   }
   return token;
 };
 
-const apiBaseUrl = import.meta.env.VITE_API_URL ?? '/api';
+const subscribeToAccessToken = (callback: () => void) => {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === TOKEN_KEY) {
+      callback();
+    }
+  };
+  window.addEventListener(TOKEN_CHANGED_EVENT, callback);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(TOKEN_CHANGED_EVENT, callback);
+    window.removeEventListener('storage', onStorage);
+  };
+};
+
+export const useAccessToken = (): string | null =>
+  useSyncExternalStore(subscribeToAccessToken, getAccessToken, () => null);
+
+export const apiBaseUrl = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '');
 
 let refreshPromise: Promise<string> | null = null;
 
+const hasFreshToken = (minRemainingMs = 30_000): string | null => {
+  const existing = getAccessToken();
+  if (!existing) return null;
+  const decoded = decodeToken(existing);
+  if (!decoded?.exp) return null;
+  return decoded.exp * 1000 - Date.now() > minRemainingMs ? existing : null;
+};
+
+const runWithCrossTabLock = async <T>(fn: () => Promise<T>): Promise<T> => {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request('devgrid_refresh_lock', fn);
+  }
+  return fn();
+};
+
+const postRefreshRequest = async (): Promise<string> => {
+  const { data } = await axios.post(`${apiBaseUrl}/auth/refresh`, {}, { withCredentials: true, timeout: 12_000 });
+  if (typeof data.accessToken !== 'string' || !data.accessToken) {
+    throw new Error('Refresh response did not include an access token.');
+  }
+  setAccessToken(data.accessToken);
+  return data.accessToken as string;
+};
+
+const executeRefreshRequest = async (): Promise<string> => {
+  const cached = hasFreshToken();
+  if (cached) return cached;
+
+  try {
+    return await postRefreshRequest();
+  } catch (error) {
+    // If a sibling tab rotated the token just before our request reached the server,
+    // wait briefly for localStorage to sync and reuse the fresh token, or retry once.
+    if (isAxiosError(error) && error.response?.status === 409) {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        const siblingToken = getAccessToken();
+        if (siblingToken) return siblingToken;
+      }
+      return await postRefreshRequest();
+    }
+    throw error;
+  }
+};
+
 export const refreshAccessToken = (): Promise<string> => {
   if (!refreshPromise) {
-    refreshPromise = axios.post(`${apiBaseUrl}/auth/refresh`, {}, { withCredentials: true })
-      .then(({ data }) => {
-        if (typeof data.accessToken !== 'string' || !data.accessToken) {
-          throw new Error('Refresh response did not include an access token.');
-        }
-        setAccessToken(data.accessToken);
-        return data.accessToken as string;
-      })
+    refreshPromise = runWithCrossTabLock(executeRefreshRequest)
       .finally(() => { refreshPromise = null; });
   }
   return refreshPromise;
 };
 
+export const isAuthRejectionError = (error: unknown): boolean => {
+  if (!isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status === 401 || status === 403;
+};
+
 
 const apiClient = axios.create({
-  baseURL: apiBaseUrl, // Use the Vite proxy
+  baseURL: apiBaseUrl, // Use the Vite proxy in dev or VITE_API_URL in prod
   withCredentials: true, // Important for sending httpOnly cookies (refresh token)
 });
 
@@ -169,8 +239,10 @@ apiClient.interceptors.response.use(
       const refreshError = e instanceof Error ? e : new Error('Unknown error during token refresh');
 
       processQueue(refreshError, null);
-      setAccessToken(null); 
-      window.location.href = '/';
+      if (isAuthRejectionError(e)) {
+        setAccessToken(null);
+        window.location.href = '/';
+      }
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

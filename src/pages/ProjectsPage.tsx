@@ -8,7 +8,7 @@ import {
   type PathProjectSummary,
   type ProjectStage,
 } from '../types/project';
-import apiClient, { decodeToken, getAccessToken } from '../utils/auth';
+import apiClient, { decodeToken, useAccessToken } from '../utils/auth';
 import { subscribeToProgressUpdates } from '../utils/progressSync';
 
 interface MyProjectsResponse {
@@ -31,7 +31,8 @@ const nextActionText = (project: PathProjectSummary) => {
 };
 
 export default function ProjectsPage() {
-  const user = useMemo(() => decodeToken(getAccessToken()), []);
+  const token = useAccessToken();
+  const user = useMemo(() => decodeToken(token), [token]);
   const [data, setData] = useState<MyProjectsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(user?.state !== 'NEW_USER');
   const [error, setError] = useState<string | null>(null);

@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useEffect, useState } from 'react';
 import Header from '../components/Header';
 import { useNavigate, Link } from 'react-router-dom';
 import { isAxiosError } from 'axios';
-import apiClient, { getAccessToken, decodeToken } from '../utils/auth';
+import apiClient, { decodeToken, useAccessToken } from '../utils/auth';
 import { subscribeToProgressUpdates } from '../utils/progressSync';
 import type { PathNodeData, PathNodeProps, ProgressNode } from '../types/learningPath';
 import { PROJECT_STATUS_META, STAGE_LABELS, type PathProjectSummary } from '../types/project';
@@ -179,10 +179,8 @@ const PathPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
-  const user = useMemo(() => {
-    const token = getAccessToken();
-    return decodeToken(token);
-  }, []);
+  const token = useAccessToken();
+  const user = useMemo(() => decodeToken(token), [token]);
 
   const requestPath = useCallback(async () => {
     if (!user || user.state === 'NEW_USER') {

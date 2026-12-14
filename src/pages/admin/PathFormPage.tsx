@@ -47,6 +47,8 @@ export default function PathFormPage() {
   const [assessmentsByResourceId, setAssessmentsByResourceId] = useState<Record<string, { id: string; status: string }>>({});
   const [isLoading, setIsLoading] = useState(isEditing);
   const [error, setError] = useState<string | null>(null);
+  const [forceRemoveNodes, setForceRemoveNodes] = useState(false);
+  const [nodeHasProgressError, setNodeHasProgressError] = useState(false);
 
   useEffect(() => {
     void apiClient.get<AdminRoleOption[]>('/admin/roles').then(({ data }) => setRoles(data)).catch(() => setError('Could not load roles.'));
@@ -234,8 +236,11 @@ export default function PathFormPage() {
     return null;
   })();
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const hasRemovedExistingNodes = isEditing && Object.keys(baselineNodesById).some(
+    (baselineId) => !nodes.some((node) => node.id === baselineId),
+  );
+
+  const savePath = async (forceOverride = forceRemoveNodes) => {
     if (firstNodeIsProject) {
       setError('A project node cannot be the first node in a learning path. Move a learning node above it.');
       return;
@@ -255,8 +260,16 @@ export default function PathFormPage() {
       if (!confirmed) return;
     }
 
+    if (forceOverride && hasRemovedExistingNodes) {
+      const confirmedForce = window.confirm(
+        'Force removing deleted nodes will clear learner progress and assessment attempts for those removed nodes, and activate the next locked node for affected learners. Continue?',
+      );
+      if (!confirmedForce) return;
+    }
+
     setIsLoading(true);
     setError(null);
+    setNodeHasProgressError(false);
     const payload = {
       title,
       description,
@@ -266,16 +279,25 @@ export default function PathFormPage() {
       employers: employers.split(',').map((value) => value.trim()).filter(Boolean),
       roleId,
       technologiesJson: nodes,
+      ...(id && forceOverride ? { forceRemoveNodes: true } : {}),
     };
     try {
       if (id) await apiClient.put(`/admin/paths/${id}`, payload);
       else await apiClient.post('/admin/paths', payload);
       navigate('/admin/paths');
     } catch (requestError) {
+      if (isAxiosError(requestError) && requestError.response?.data?.code === 'NODE_HAS_PROGRESS') {
+        setNodeHasProgressError(true);
+      }
       setError(isAxiosError(requestError) ? requestError.response?.data?.message ?? 'Could not save the path.' : 'Could not save the path.');
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    await savePath();
   };
 
   if (isLoading && isEditing && !title) return <div className="p-8">Loading path…</div>;
@@ -652,8 +674,41 @@ export default function PathFormPage() {
               <p className="text-xs text-amber-900">Learners who have already completed/mastered these nodes keep their progress.</p>
             </div>
           )}
+          {hasRemovedExistingNodes && (
+            <label className="flex items-start gap-3 rounded-xl border border-amber-400/70 bg-amber-50 p-4 text-sm text-amber-950 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={forceRemoveNodes}
+                onChange={(event) => setForceRemoveNodes(event.target.checked)}
+                className="mt-1 shrink-0 accent-primary"
+              />
+              <span>
+                <strong className="font-semibold">Force remove deleted nodes</strong>
+                <span className="block text-xs text-amber-900 mt-0.5">
+                  Clears learner progress and assessment attempts on removed nodes, and automatically activates the next locked node for affected learners.
+                </span>
+              </span>
+            </label>
+          )}
           {stageOrderError && <p className="p-3 rounded-lg bg-error-container text-on-error-container text-sm">{stageOrderError}</p>}
-          {error && <p className="p-3 rounded-lg bg-error-container text-on-error-container">{error}</p>}
+          {error && (
+            <div className="p-3 rounded-lg bg-error-container text-on-error-container space-y-2">
+              <p>{error}</p>
+              {nodeHasProgressError && (
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => {
+                    setForceRemoveNodes(true);
+                    void savePath(true);
+                  }}
+                  className="inline-flex items-center rounded-full bg-error px-4 py-1.5 text-xs font-semibold text-on-error hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                >
+                  Force remove deleted nodes &amp; save
+                </button>
+              )}
+            </div>
+          )}
           <div className="flex justify-end"><button disabled={isLoading} className="bg-primary text-on-primary font-semibold px-6 py-2 rounded-lg disabled:opacity-50">{isLoading ? 'Saving…' : 'Save path'}</button></div>
         </form>
       </main>

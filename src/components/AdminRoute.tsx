@@ -1,14 +1,32 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useMemo } from 'react';
-import { getAccessToken, decodeToken } from '../utils/auth';
+import { useAuthSession } from '../context/AuthSessionContext';
+import FallbackErrorPage from '../pages/FallbackErrorPage';
+import { decodeToken, useAccessToken } from '../utils/auth';
 import type { RouteGuardProps } from '../types/authTypes';
 
 const AdminRoute: React.FC<RouteGuardProps> = ({ children }) => {
-  const { token, user } = useMemo(() => {
-    const token = getAccessToken();
-    return { token, user: decodeToken(token) };
-  }, []);
+  const { isAuthReady, isRestoringSession, hasTransientRestoreError, retryRestoreSession } = useAuthSession();
+  const token = useAccessToken();
+  const user = useMemo(() => decodeToken(token), [token]);
+
+  if (!isAuthReady || isRestoringSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-on-surface-variant text-sm">
+        Restoring your session…
+      </div>
+    );
+  }
+
+  if (hasTransientRestoreError) {
+    return (
+      <FallbackErrorPage
+        title="Unable to verify your session"
+        message="We couldn't reach the server after refreshing the page. Try again, reload, or log in."
+        onRetry={retryRestoreSession}
+      />
+    );
+  }
 
   if (!user || !token) {
     return <Navigate to="/" replace />;

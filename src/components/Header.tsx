@@ -2,17 +2,15 @@ import { Link, useLocation } from 'react-router-dom';
 import { navItems } from '../data/navigation';
 import DevGridLogo from '../assets/DevGrid Design svg .svg'
 import DevGridName from '../assets/devgrid_name2_bg_null.svg'
-import { getAccessToken, decodeToken } from '../utils/auth';
+import { decodeToken, useAccessToken } from '../utils/auth';
 import { useMemo } from 'react';
 import NotificationBell from './NotificationBell';
 
 export default function Header() {
   const { pathname } = useLocation(); 
 
-  const user = useMemo(() => {
-    const token = getAccessToken();
-    return decodeToken(token);
-  }, []);
+  const token = useAccessToken();
+  const user = useMemo(() => decodeToken(token), [token]);
 
   const isAdmin = user?.role === 'ADMIN';
 

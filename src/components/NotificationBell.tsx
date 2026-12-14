@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import apiClient, { getAccessToken } from '../utils/auth';
+import apiClient, { useAccessToken } from '../utils/auth';
 import type { UnreadNotificationCountResponse } from '../types/push';
 
 export default function NotificationBell() {
+  const token = useAccessToken();
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    if (!getAccessToken()) return;
+    if (!token) return;
     let active = true;
     const load = async () => {
       try {
@@ -23,9 +24,9 @@ export default function NotificationBell() {
       active = false;
       window.clearInterval(interval);
     };
-  }, []);
+  }, [token]);
 
-  if (!getAccessToken()) return null;
+  if (!token) return null;
 
   return (
     <Link

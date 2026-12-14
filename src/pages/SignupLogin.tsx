@@ -72,7 +72,20 @@ const SignUpPage: React.FC = () => {
   };
 
   return (
-    <AuthShell mode="signup" eyebrow="START YOUR PATH" title="Create your account" description="A clear route into tech starts here." footer={<p>Already have an account? <Link to="/login">Log in</Link></p>}>
+    <AuthShell
+      mode="signup"
+      eyebrow="START YOUR PATH"
+      title="Create your account"
+      description="A clear route into tech starts here."
+      topAction={(
+        <>
+          <span>Already have an account?</span>
+          <Link to="/login" className="auth-top-btn">
+            Log in <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          </Link>
+        </>
+      )}
+    >
       <form className="auth-form auth-signup-form" onSubmit={handleSubmit} noValidate>
         <AuthField id="fullName" label="Full name" icon="person" type="text" autoComplete="name" placeholder="Jane Doe" value={fullName} onChange={(event) => setFullName(event.target.value)} error={errors.fullName} />
         <AuthField id="email" label="Email address" icon="mail" type="email" autoComplete="email" placeholder="jane@example.com" value={email} onChange={(event) => setEmail(event.target.value)} error={errors.email} />

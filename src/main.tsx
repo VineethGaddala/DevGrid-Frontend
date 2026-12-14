@@ -2,7 +2,18 @@
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider, Outlet, useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
-import { decodeToken, getAccessToken, isTokenExpired, refreshAccessToken, setAccessToken } from './utils/auth';
+import {
+  decodeToken,
+  getAccessToken,
+  hasStoredSessionToken,
+  isAuthRejectionError,
+  isTokenExpired,
+  refreshAccessToken,
+  setAccessToken,
+} from './utils/auth';
+import { AuthSessionProvider } from './context/AuthSessionContext';
+import AppErrorBoundary from './components/AppErrorBoundary';
+import FallbackErrorPage, { RouteErrorFallback } from './pages/FallbackErrorPage';
 
 import './styles/index.css';
 
@@ -50,47 +61,85 @@ export const AppLayout = () => {
     const scheduleRefresh = () => {
       if (timer !== undefined) window.clearTimeout(timer);
       const token = getAccessToken();
+      if (!token) {
+        if (hasStoredSessionToken()) {
+          void refreshAccessToken()
+            .then(() => { if (active) scheduleRefresh(); })
+            .catch((error: unknown) => {
+              if (!active) return;
+              if (isAuthRejectionError(error)) {
+                setAccessToken(null);
+                navigate('/', { replace: true });
+                return;
+              }
+              timer = window.setTimeout(scheduleRefresh, 15_000);
+            });
+        }
+        return;
+      }
+
       const payload = decodeToken(token);
-      if (!token || !payload?.exp) return;
+      if (!payload?.exp) return;
 
       // Refresh one minute before expiry so active pages do not wait for a 401.
       const delay = Math.max(0, payload.exp * 1000 - Date.now() - 60_000);
       timer = window.setTimeout(() => {
         void refreshAccessToken()
           .then(() => { if (active) scheduleRefresh(); })
-          .catch(() => {
+          .catch((error: unknown) => {
             if (!active) return;
             const currentToken = getAccessToken();
-            if (!currentToken || isTokenExpired(currentToken)) {
+            if (isAuthRejectionError(error)) {
               setAccessToken(null);
               navigate('/', { replace: true });
               return;
             }
-            // Retry while the current access token remains valid; a transient
-            // refresh failure should not end the session early.
-            timer = window.setTimeout(scheduleRefresh, Math.min(15_000, Math.max(1_000, decodeToken(currentToken)!.exp * 1000 - Date.now())));
+            // Retry on transient failures while current token is valid, or after short backoff
+            // if the device just woke from sleep.
+            const remainingMs = currentToken && !isTokenExpired(currentToken)
+              ? Math.max(1_000, (decodeToken(currentToken)?.exp ?? 0) * 1000 - Date.now())
+              : 15_000;
+            timer = window.setTimeout(scheduleRefresh, Math.min(15_000, remainingMs));
           });
       }, delay);
     };
 
     const onTokenChanged = () => scheduleRefresh();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === 'devgrid_access_token') {
+        scheduleRefresh();
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        scheduleRefresh();
+      }
+    };
+
     window.addEventListener('devgrid:access-token-changed', onTokenChanged);
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     scheduleRefresh();
     return () => {
       active = false;
       if (timer !== undefined) window.clearTimeout(timer);
       window.removeEventListener('devgrid:access-token-changed', onTokenChanged);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [navigate]);
 
   return (
-    <Outlet />
+    <AuthSessionProvider>
+      <Outlet />
+    </AuthSessionProvider>
   );
 };
 
 const router = createBrowserRouter([
   {
     element: <AppLayout />,
+    errorElement: <RouteErrorFallback />,
     children: [
       // --- Public Routes ---
       {
@@ -193,13 +242,19 @@ const router = createBrowserRouter([
           { path: 'projects/:id/edit', element: <ProjectFormPage /> },
           { path: 'projects/submissions', element: <AdminSubmissionsPage /> }
         ]
-      }
+      },
+      {
+        path: '*',
+        element: <FallbackErrorPage isNotFound />,
+      },
     ],
   }]
   );
 
 createRoot(document.getElementById('root')!).render(
   // <StrictMode>
+  <AppErrorBoundary>
     <RouterProvider router={router} />
+  </AppErrorBoundary>,
   // </StrictMode>,
 );

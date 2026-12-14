@@ -9,7 +9,7 @@ import type {
   AssessmentStage,
   AssessmentStatus,
 } from '../types/assessment';
-import apiClient, { getAccessToken } from '../utils/auth';
+import apiClient, { apiBaseUrl, getAccessToken } from '../utils/auth';
 import { notifyProgressUpdated } from '../utils/progressSync';
 
 const countableEvents = new Set<AssessmentIntegrityEventType>([
@@ -32,7 +32,6 @@ export default function AssessmentPage() {
   const [stage, setStage] = useState<AssessmentStage | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [expandedOptionId, setExpandedOptionId] = useState<string | null>(null);
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [integrityFailure, setIntegrityFailure] = useState<{ difficulty: string; retryAvailableAt: string | null } | null>(null);
   const [integrityWarning, setIntegrityWarning] = useState(false);
@@ -84,7 +83,7 @@ export default function AssessmentPage() {
     const body = { eventId: crypto.randomUUID(), type, occurredAt: new Date(now).toISOString() };
     if (keepalive) {
       const token = getAccessToken();
-      void fetch(`/api/assessment-stage-attempts/${stageAttemptId}/integrity-events`, {
+      void fetch(`${apiBaseUrl}/assessment-stage-attempts/${stageAttemptId}/integrity-events`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         credentials: 'include',
@@ -201,7 +200,6 @@ export default function AssessmentPage() {
       setStage(data);
       setAnswers({});
       setCurrentQuestionIndex(0);
-      setExpandedOptionId(null);
       setIntegrityWarning(data.integrityViolationCount > 0);
     } catch (requestError) {
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
@@ -300,19 +298,32 @@ export default function AssessmentPage() {
                 <legend className="px-2 font-semibold">Question {currentQuestionIndex + 1} of {stage.totalQuestions}</legend>
                 <p>{question.prompt}</p>
                 {question.codeSnippet && <pre className="overflow-x-auto rounded-lg bg-inverse-surface text-inverse-on-surface p-4 text-sm"><code>{question.codeSnippet}</code></pre>}
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {question.options.map((option, index) => {
-                    const expanded = expandedOptionId === option.id;
-                    return <div key={option.id} className="overflow-hidden rounded-lg border border-outline-variant">
-                      <button type="button" aria-expanded={expanded} aria-controls={`assessment-option-${option.id}`} onClick={() => setExpandedOptionId(expanded ? null : option.id)} className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-surface-container-low">
-                        <span className="font-medium">Option {String.fromCharCode(65 + index)}{selectedOptionId === option.id ? ' · Selected' : ''}</span>
-                        <span className="material-symbols-outlined" aria-hidden="true">{expanded ? 'expand_less' : 'expand_more'}</span>
-                      </button>
-                      {expanded && <label id={`assessment-option-${option.id}`} className="flex gap-3 items-start border-t border-outline-variant p-3 cursor-pointer">
-                        <input type="radio" name={question.id} value={option.id} checked={selectedOptionId === option.id} onChange={() => setAnswers((current) => ({ ...current, [question.id]: option.id }))} />
-                        <span className="whitespace-pre-wrap">{option.text}</span>
-                      </label>}
-                    </div>;
+                    const isSelected = selectedOptionId === option.id;
+                    return (
+                      <label
+                        key={option.id}
+                        className={`flex items-start gap-3 rounded-lg border p-3.5 cursor-pointer transition ${
+                          isSelected
+                            ? 'border-primary bg-primary/5'
+                            : 'border-outline-variant hover:bg-surface-container-low'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={question.id}
+                          value={option.id}
+                          checked={isSelected}
+                          onChange={() => setAnswers((current) => ({ ...current, [question.id]: option.id }))}
+                          className="mt-1 shrink-0 accent-primary"
+                        />
+                        <span className="font-semibold text-heading-gray shrink-0">
+                          {String.fromCharCode(65 + index)}.
+                        </span>
+                        <span className="whitespace-pre-wrap text-on-surface">{option.text}</span>
+                      </label>
+                    );
                   })}
                 </div>
               </fieldset>
@@ -323,11 +334,11 @@ export default function AssessmentPage() {
             })()}
             {error && <p className="rounded-lg bg-error-container text-on-error-container p-4">{error}</p>}
             <div className="flex justify-between gap-3">
-              <button onClick={() => { setExpandedOptionId(null); setCurrentQuestionIndex((index) => Math.max(0, index - 1)); }} disabled={currentQuestionIndex === 0 || isSubmitting || integrityWarning} className="px-6 py-3 rounded-input border border-primary text-primary font-semibold disabled:opacity-50">
+              <button onClick={() => setCurrentQuestionIndex((index) => Math.max(0, index - 1))} disabled={currentQuestionIndex === 0 || isSubmitting || integrityWarning} className="px-6 py-3 rounded-input border border-primary text-primary font-semibold disabled:opacity-50">
                 Previous
               </button>
               {currentQuestionIndex < stage.questions.length - 1 ? (
-                <button onClick={() => { setExpandedOptionId(null); setCurrentQuestionIndex((index) => Math.min(stage.questions.length - 1, index + 1)); }} disabled={!answers[stage.questions[currentQuestionIndex]?.id] || isSubmitting || integrityWarning} className="px-6 py-3 rounded-input bg-primary text-on-primary font-semibold disabled:opacity-50">
+                <button onClick={() => setCurrentQuestionIndex((index) => Math.min(stage.questions.length - 1, index + 1))} disabled={!answers[stage.questions[currentQuestionIndex]?.id] || isSubmitting || integrityWarning} className="px-6 py-3 rounded-input bg-primary text-on-primary font-semibold disabled:opacity-50">
                   Next question
                 </button>
               ) : (

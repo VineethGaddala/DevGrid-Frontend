@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
-import apiClient, { getAccessToken } from '../utils/auth';
+import apiClient, { apiBaseUrl, getAccessToken, refreshAccessToken } from '../utils/auth';
 import type {
   CheerTemplate,
   EncouragementOption,
@@ -121,12 +121,13 @@ export default function PeersPage() {
       try {
         const token = getAccessToken();
         if (!token) return;
-        const response = await fetch('/api/peers/stream', {
+        const response = await fetch(`${apiBaseUrl}/peers/stream`, {
           headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream', ...(lastEventId ? { 'Last-Event-ID': lastEventId } : {}) },
+          credentials: 'include',
           signal: controller.signal,
         });
         if (response.status === 401) {
-          await apiClient.get('/peers/me');
+          await refreshAccessToken();
           throw new Error('Peer stream token refreshed.');
         }
         if (!response.ok || !response.body) throw new Error('Peer stream unavailable.');
