@@ -53,6 +53,7 @@ export default function ProjectFormPage() {
   const [roleId, setRoleId] = useState('');
   const [roles, setRoles] = useState<AdminRoleOption[]>([]);
   const [isAiReviewPilot, setIsAiReviewPilot] = useState(false);
+  const [requiresAutomatedTests, setRequiresAutomatedTests] = useState(false);
   const [requiresGitHubActionsEvidence, setRequiresGitHubActionsEvidence] = useState(false);
 
   const [learningObjectives, setLearningObjectives] = useState('');
@@ -87,6 +88,7 @@ export default function ProjectFormPage() {
         setStatus(data.status);
         setRoleId(data.roleId ?? '');
         setIsAiReviewPilot(data.isAiReviewPilot);
+        setRequiresAutomatedTests(Boolean(data.requiresAutomatedTests));
         setRequiresGitHubActionsEvidence(data.requiresGitHubActionsEvidence);
         setLearningObjectives(arrayToLines(data.learningObjectives));
         setPrerequisites(arrayToLines(data.prerequisites));
@@ -117,6 +119,7 @@ export default function ProjectFormPage() {
       status,
       roleId: roleId || null,
       isAiReviewPilot,
+      requiresAutomatedTests,
       requiresGitHubActionsEvidence,
       learningObjectives: linesToArray(learningObjectives),
       prerequisites: linesToArray(prerequisites),
@@ -261,23 +264,38 @@ export default function ProjectFormPage() {
               />
             </label>
 
-            <div className="flex flex-wrap gap-6 pt-2 text-sm">
+            <div className="space-y-3 pt-2 text-sm">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={isAiReviewPilot}
                   onChange={(event) => setIsAiReviewPilot(event.target.checked)}
                 />
-                AI Review Pilot Project (e.g., React Portfolio / MERN Task Manager)
+                Enable AI Code Reviewer (runs LangGraph AI analysis after Git verification for admin cross-check)
               </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={requiresGitHubActionsEvidence}
-                  onChange={(event) => setRequiresGitHubActionsEvidence(event.target.checked)}
-                />
-                Requires GitHub Actions CI Evidence
-              </label>
+              <div className="rounded-xl border border-outline-variant bg-surface-container-low/50 p-3.5 space-y-2.5">
+                <p className="text-xs font-semibold text-heading-gray">
+                  Optional Review Checks (leave unchecked for beginner projects)
+                </p>
+                <div className="flex flex-wrap gap-6">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={requiresAutomatedTests}
+                      onChange={(event) => setRequiresAutomatedTests(event.target.checked)}
+                    />
+                    Require Unit / Integration Tests
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={requiresGitHubActionsEvidence}
+                      onChange={(event) => setRequiresGitHubActionsEvidence(event.target.checked)}
+                    />
+                    Require CI (Configure GitHub Actions CI)
+                  </label>
+                </div>
+              </div>
             </div>
           </section>
 

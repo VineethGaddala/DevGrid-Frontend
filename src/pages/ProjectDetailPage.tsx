@@ -157,7 +157,17 @@ export default function ProjectDetailPage() {
                   )}
                   {detail.project.isAiReviewPilot && (
                     <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-on-surface-variant">
-                      AI Review Pilot Project
+                      AI-Assisted Review
+                    </span>
+                  )}
+                  {detail.project.requiresAutomatedTests && (
+                    <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-heading-gray">
+                      Unit/Integration Tests Required
+                    </span>
+                  )}
+                  {detail.project.requiresGitHubActionsEvidence && (
+                    <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-heading-gray">
+                      GitHub Actions CI Required
                     </span>
                   )}
                 </div>
@@ -182,7 +192,7 @@ export default function ProjectDetailPage() {
 
               {detail.project.isAiReviewPilot && (
                 <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-xs leading-5 text-on-surface-variant">
-                  <strong className="text-heading-gray">Planned AI Reviewer Notice:</strong> This project is configured as a pilot for DevGrid&apos;s upcoming AI Project Reviewer. Automated AI evaluation is not yet enabled; submissions are currently reviewed manually by administrators.
+                  <strong className="text-heading-gray">AI-Assisted Review Enabled:</strong> Once your GitHub repository passes verification, an automated AI preliminary code review assists administrators during cross-checking before final feedback or approval.
                 </div>
               )}
             </section>

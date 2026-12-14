@@ -156,7 +156,17 @@ export default function AdminProjectsPage() {
                         </span>
                         {project.isAiReviewPilot && (
                           <span className="rounded-full bg-tertiary/15 px-2.5 py-0.5 text-xs font-semibold text-tertiary">
-                            AI Pilot
+                            AI Review
+                          </span>
+                        )}
+                        {project.requiresAutomatedTests && (
+                          <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-medium text-heading-gray">
+                            Tests Required
+                          </span>
+                        )}
+                        {project.requiresGitHubActionsEvidence && (
+                          <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-medium text-heading-gray">
+                            CI Required
                           </span>
                         )}
                       </div>
@@ -174,7 +184,7 @@ export default function AdminProjectsPage() {
                         Delete
                       </button>
                     </div>
-                  </li> 
+                  </li>
                 ))
               )}
             </ul>

@@ -17,6 +17,77 @@ export type ProjectSubmissionStatus =
   | 'RESUBMITTED'
   | 'APPROVED';
 
+export type AiReviewStatus =
+  | 'NOT_REQUIRED'
+  | 'SKIPPED_UNVERIFIED'
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'FAILED';
+
+export type AiReviewVerdict = 'LOOKS_CLEAR' | 'NEEDS_ATTENTION' | 'INCOMPLETE';
+
+export interface AiRubricEvaluation {
+  criterionKey: string;
+  criterionTitle: string;
+  status: 'MET' | 'PARTIALLY_MET' | 'NOT_MET' | 'UNABLE_TO_VERIFY';
+  rationale: string;
+  evidencePaths: string[];
+}
+
+export interface AiImprovementSuggestion {
+  severity: 'HIGH' | 'MEDIUM' | 'LOW';
+  category: string;
+  title: string;
+  detail: string;
+  filePath: string | null;
+}
+
+export interface AiCodeReviewReport {
+  verdict: AiReviewVerdict;
+  summary: string;
+  rubricEvaluations: AiRubricEvaluation[];
+  strengths: string[];
+  improvementSuggestions: AiImprovementSuggestion[];
+  securityAndQualityFlags: string[];
+  previousFeedbackStatus: 'NOT_APPLICABLE' | 'ADDRESSED' | 'PARTIALLY_ADDRESSED' | 'NOT_ADDRESSED';
+  previousFeedbackSummary: string | null;
+  metadata: {
+    commitSha: string;
+    branchName: string;
+    model: string;
+    promptVersion: string;
+    analysisMode: 'SINGLE_PASS' | 'MAP_REDUCE' | 'EMPTY_REPO';
+    totalRepoFiles: number;
+    reviewableFilesCount: number;
+    inspectedFiles: Array<{
+      path: string;
+      charsRead: number;
+      originalLength: number;
+      truncated: boolean;
+    }>;
+    treeTruncated: boolean;
+    ciEvidence: {
+      checked: boolean;
+      totalRuns: number;
+      hasSuccessfulRun: boolean;
+      runs: Array<{
+        name: string;
+        status: string | null;
+        conclusion: string | null;
+        htmlUrl: string | null;
+      }>;
+      warning?: string;
+    } | null;
+    requiredChecks?: {
+      automatedTests: boolean;
+      gitHubActionsCi: boolean;
+    };
+    warnings: string[];
+    generatedAt: string;
+  };
+}
+
 export type RubricDimension =
   | 'FUNCTIONAL_COMPLETENESS'
   | 'CODE_ORGANIZATION'
@@ -73,6 +144,7 @@ export interface PathProjectSummary {
   order: number;
   isProgressionRequirement: boolean;
   isAiReviewPilot: boolean;
+  requiresAutomatedTests?: boolean;
   requiresGitHubActionsEvidence?: boolean;
   status: UserProjectStatus;
   unlocked?: boolean;
@@ -101,6 +173,7 @@ export interface ProjectDetailResponse {
     mode: ProjectMode;
     status: ProjectStatus;
     isAiReviewPilot: boolean;
+    requiresAutomatedTests?: boolean;
     requiresGitHubActionsEvidence: boolean;
   };
   association: {
@@ -144,6 +217,7 @@ export interface AdminProject {
   roleId: string | null;
   role?: { id: string; title: string } | null;
   isAiReviewPilot: boolean;
+  requiresAutomatedTests?: boolean;
   requiresGitHubActionsEvidence: boolean;
   createdAt: string;
   updatedAt: string;
@@ -168,6 +242,11 @@ export interface AdminSubmissionRow {
   branchName: string | null;
   commitSha: string | null;
   repoVerificationStatus: 'VERIFIED' | 'UNVERIFIED_UNAVAILABLE';
+  aiReviewStatus: AiReviewStatus;
+  aiReviewVerdict: AiReviewVerdict | null;
+  aiReviewJson: AiCodeReviewReport | null;
+  aiReviewError: string | null;
+  aiReviewedAt: string | null;
   liveUrl: string | null;
   notes: string | null;
   status: ProjectSubmissionStatus;
@@ -175,7 +254,14 @@ export interface AdminSubmissionRow {
   submittedAt: string;
   reviewedAt: string | null;
   student: { id: string; email: string; name: string };
-  project: { id: string; title: string; stage: ProjectStage; isAiReviewPilot: boolean };
+  project: {
+    id: string;
+    title: string;
+    stage: ProjectStage;
+    isAiReviewPilot: boolean;
+    requiresAutomatedTests?: boolean;
+    requiresGitHubActionsEvidence?: boolean;
+  };
   path: { id: string; title: string };
   nodeId: string;
 }

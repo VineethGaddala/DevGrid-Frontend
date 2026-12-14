@@ -2,13 +2,73 @@ import { useCallback, useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Link } from 'react-router-dom';
 import Header from '../../components/Header';
-import type { AdminProject, AdminSubmissionRow, PaginatedResponse, ProjectSubmissionStatus } from '../../types/project';
+import type {
+  AdminProject,
+  AdminSubmissionRow,
+  AiCodeReviewReport,
+  AiReviewStatus,
+  AiReviewVerdict,
+  PaginatedResponse,
+  ProjectSubmissionStatus,
+} from '../../types/project';
 import type { AdminPath } from '../../types/admin';
 import apiClient from '../../utils/auth';
+
+const AI_STATUS_META: Record<AiReviewStatus, { label: string; badgeClass: string }> = {
+  NOT_REQUIRED: { label: 'AI Review Off', badgeClass: 'bg-surface-container text-on-surface-variant' },
+  SKIPPED_UNVERIFIED: { label: 'Skipped (Git Unverified)', badgeClass: 'bg-error-container/60 text-on-error-container' },
+  QUEUED: { label: 'AI Queued', badgeClass: 'bg-info/15 text-info' },
+  PROCESSING: { label: 'AI Analyzing…', badgeClass: 'bg-tertiary/15 text-tertiary' },
+  COMPLETED: { label: 'AI Reviewed', badgeClass: 'bg-secondary-container text-on-secondary-container' },
+  FAILED: { label: 'AI Review Failed', badgeClass: 'bg-error-container text-on-error-container' },
+};
+
+const AI_VERDICT_META: Record<AiReviewVerdict, { label: string; badgeClass: string }> = {
+  LOOKS_CLEAR: { label: 'Looks Clear', badgeClass: 'bg-secondary-container text-on-secondary-container' },
+  NEEDS_ATTENTION: { label: 'Needs Attention', badgeClass: 'bg-tertiary/15 text-tertiary' },
+  INCOMPLETE: { label: 'Incomplete', badgeClass: 'bg-error-container text-on-error-container' },
+};
+
+const RUBRIC_STATUS_BADGE: Record<'MET' | 'PARTIALLY_MET' | 'NOT_MET' | 'UNABLE_TO_VERIFY', string> = {
+  MET: 'bg-secondary-container text-on-secondary-container',
+  PARTIALLY_MET: 'bg-tertiary/15 text-tertiary',
+  NOT_MET: 'bg-error-container text-on-error-container',
+  UNABLE_TO_VERIFY: 'bg-surface-container text-on-surface-variant',
+};
+
+const SEVERITY_BADGE: Record<'HIGH' | 'MEDIUM' | 'LOW', string> = {
+  HIGH: 'bg-error-container text-on-error-container',
+  MEDIUM: 'bg-tertiary/15 text-tertiary',
+  LOW: 'bg-surface-container text-on-surface-variant',
+};
+
+const formatAiSuggestionsDraft = (report: AiCodeReviewReport): string => {
+  const lines: string[] = [];
+  if (report.summary) {
+    lines.push(report.summary.trim());
+  }
+  if (report.improvementSuggestions.length > 0) {
+    lines.push('');
+    lines.push('Suggested improvements:');
+    for (const item of report.improvementSuggestions) {
+      const location = item.filePath ? ` (${item.filePath})` : '';
+      lines.push(`- [${item.severity}] ${item.title}${location}: ${item.detail}`);
+    }
+  }
+  if (report.securityAndQualityFlags.length > 0) {
+    lines.push('');
+    lines.push('Quality & security checks:');
+    for (const flag of report.securityAndQualityFlags) {
+      lines.push(`- ${flag}`);
+    }
+  }
+  return lines.join('\n').trim().slice(0, 4800);
+};
 
 export default function AdminSubmissionsPage() {
   const [submissions, setSubmissions] = useState<AdminSubmissionRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<'' | ProjectSubmissionStatus>('');
+  const [aiReviewFilter, setAiReviewFilter] = useState<'' | AiReviewStatus>('');
   const [projectFilter, setProjectFilter] = useState('');
   const [pathFilter, setPathFilter] = useState('');
   const [projects, setProjects] = useState<Array<{ id: string; title: string }>>([]);
@@ -18,6 +78,7 @@ export default function AdminSubmissionsPage() {
   const [total, setTotal] = useState(0);
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [retryingAiId, setRetryingAiId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,14 +99,14 @@ export default function AdminSubmissionsPage() {
     return () => { active = false; };
   }, []);
 
-  const loadSubmissions = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
+  const fetchSubmissions = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setIsLoading(true);
     try {
       const { data } = await apiClient.get<PaginatedResponse<AdminSubmissionRow>>('/admin/projects/submissions', {
         params: {
           page,
           ...(statusFilter ? { status: statusFilter } : {}),
+          ...(aiReviewFilter ? { aiReviewStatus: aiReviewFilter } : {}),
           ...(projectFilter ? { projectId: projectFilter } : {}),
           ...(pathFilter ? { pathId: pathFilter } : {}),
         },
@@ -53,14 +114,15 @@ export default function AdminSubmissionsPage() {
       setSubmissions(data.items);
       setTotalPages(Math.max(1, data.pagination.totalPages));
       setTotal(data.pagination.total);
+      setError(null);
     } catch (requestError: unknown) {
       setError(isAxiosError(requestError)
         ? requestError.response?.data?.message ?? 'Could not load project submissions.'
         : 'Could not load project submissions.');
     } finally {
-      setIsLoading(false);
+      if (showSpinner) setIsLoading(false);
     }
-  }, [page, pathFilter, projectFilter, statusFilter]);
+  }, [aiReviewFilter, page, pathFilter, projectFilter, statusFilter]);
 
   useEffect(() => {
     let active = true;
@@ -68,6 +130,7 @@ export default function AdminSubmissionsPage() {
       params: {
         page,
         ...(statusFilter ? { status: statusFilter } : {}),
+        ...(aiReviewFilter ? { aiReviewStatus: aiReviewFilter } : {}),
         ...(projectFilter ? { projectId: projectFilter } : {}),
         ...(pathFilter ? { pathId: pathFilter } : {}),
       },
@@ -89,7 +152,19 @@ export default function AdminSubmissionsPage() {
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [page, pathFilter, projectFilter, statusFilter]);
+  }, [aiReviewFilter, page, pathFilter, projectFilter, statusFilter]);
+
+  useEffect(() => {
+    const hasActiveAiReview = submissions.some(
+      (item) => item.aiReviewStatus === 'QUEUED' || item.aiReviewStatus === 'PROCESSING',
+    );
+    if (!hasActiveAiReview) return;
+
+    const timer = window.setInterval(() => {
+      void fetchSubmissions(false);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [fetchSubmissions, submissions]);
 
   const submitReview = async (submissionId: string, decision: 'UNDER_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED') => {
     setBusyId(submissionId);
@@ -99,7 +174,7 @@ export default function AdminSubmissionsPage() {
         status: decision,
         decisionNote: (notesById[submissionId] ?? '').trim() || undefined,
       });
-      await loadSubmissions();
+      await fetchSubmissions(false);
     } catch (requestError: unknown) {
       setError(isAxiosError(requestError)
         ? requestError.response?.data?.message ?? 'Could not record review decision.'
@@ -107,6 +182,30 @@ export default function AdminSubmissionsPage() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const retryAiReview = async (submissionId: string) => {
+    setRetryingAiId(submissionId);
+    setError(null);
+    try {
+      await apiClient.post(`/admin/projects/submissions/${submissionId}/ai-review/retry`);
+      await fetchSubmissions(false);
+    } catch (requestError: unknown) {
+      setError(isAxiosError(requestError)
+        ? requestError.response?.data?.message ?? 'Could not queue AI code review.'
+        : 'Could not queue AI code review.');
+    } finally {
+      setRetryingAiId(null);
+    }
+  };
+
+  const applyAiDraftToNote = (submissionId: string, report: AiCodeReviewReport) => {
+    const draft = formatAiSuggestionsDraft(report);
+    setNotesById((current) => {
+      const existing = (current[submissionId] ?? '').trim();
+      const combined = existing ? `${existing}\n\n${draft}` : draft;
+      return { ...current, [submissionId]: combined.slice(0, 5000) };
+    });
   };
 
   return (
@@ -160,6 +259,22 @@ export default function AdminSubmissionsPage() {
               <option value="CHANGES_REQUESTED">Changes Requested</option>
               <option value="APPROVED">Approved</option>
             </select>
+            <select
+              value={aiReviewFilter}
+              onChange={(event) => {
+                setPage(1);
+                setAiReviewFilter(event.target.value as '' | AiReviewStatus);
+              }}
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
+            >
+              <option value="">All AI review statuses</option>
+              <option value="COMPLETED">AI Reviewed</option>
+              <option value="QUEUED">AI Queued</option>
+              <option value="PROCESSING">AI Analyzing</option>
+              <option value="FAILED">AI Review Failed</option>
+              <option value="SKIPPED_UNVERIFIED">Skipped (Git Unverified)</option>
+              <option value="NOT_REQUIRED">AI Review Off</option>
+            </select>
           </div>
         </div>
 
@@ -173,90 +288,331 @@ export default function AdminSubmissionsPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {submissions.map((item) => (
-              <article key={item.id} className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
-                        {item.project.stage.replace('_', '-')}
-                      </span>
-                      <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-semibold text-heading-gray">
-                        v{item.version} · {item.status.replace(/_/g, ' ')}
-                      </span>
-                      {!item.isLatest && (
-                        <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs text-on-surface-variant">
-                          Superseded version
+            {submissions.map((item) => {
+              const aiStatusMeta = AI_STATUS_META[item.aiReviewStatus];
+              const aiVerdictMeta = item.aiReviewVerdict ? AI_VERDICT_META[item.aiReviewVerdict] : null;
+              const aiReport = item.aiReviewJson;
+              const canRetryAi =
+                item.isLatest
+                && item.status !== 'APPROVED'
+                && item.project.isAiReviewPilot
+                && item.repoVerificationStatus === 'VERIFIED'
+                && Boolean(item.commitSha)
+                && item.aiReviewStatus !== 'QUEUED'
+                && item.aiReviewStatus !== 'PROCESSING';
+              const commitTreeUrl = item.commitSha ? `${item.repositoryUrl}/tree/${item.commitSha}` : null;
+
+              return (
+                <article key={item.id} className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
+                          {item.project.stage.replace('_', '-')}
                         </span>
+                        <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-semibold text-heading-gray">
+                          v{item.version} · {item.status.replace(/_/g, ' ')}
+                        </span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${aiStatusMeta.badgeClass}`}>
+                          {aiStatusMeta.label}
+                        </span>
+                        {aiVerdictMeta && (
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${aiVerdictMeta.badgeClass}`}>
+                            AI Verdict: {aiVerdictMeta.label}
+                          </span>
+                        )}
+                        {!item.isLatest && (
+                          <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs text-on-surface-variant">
+                            Superseded version
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="text-lg font-bold text-heading-gray">{item.project.title}</h2>
+                      <p className="text-sm text-body-gray">
+                        Student: <strong>{item.student.name}</strong> ({item.student.email}) · Path: {item.path.title}
+                      </p>
+                    </div>
+                    <time className="text-xs text-on-surface-variant">{new Date(item.submittedAt).toLocaleString()}</time>
+                  </div>
+
+                  <div className="rounded-xl bg-surface-container-low p-3 text-xs space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <a href={item.repositoryUrl} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
+                        {item.repositoryUrl}
+                      </a>
+                      {commitTreeUrl && (
+                        <a
+                          href={commitTreeUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-md border border-outline-variant bg-surface px-2 py-0.5 font-mono text-[11px] font-semibold text-heading-gray hover:border-primary hover:text-primary"
+                        >
+                          Open verified commit ({item.commitSha!.slice(0, 7)})
+                        </a>
                       )}
                     </div>
-                    <h2 className="text-lg font-bold text-heading-gray">{item.project.title}</h2>
-                    <p className="text-sm text-body-gray">
-                      Student: <strong>{item.student.name}</strong> ({item.student.email}) · Path: {item.path.title}
-                    </p>
+                    <div className="flex flex-wrap gap-3 text-on-surface-variant">
+                      {item.branchName && <span>Branch: {item.branchName}</span>}
+                      {item.commitSha && <span className="font-mono">Commit: {item.commitSha}</span>}
+                      <span>Verification: {item.repoVerificationStatus}</span>
+                    </div>
+                    {item.liveUrl && (
+                      <a href={item.liveUrl} target="_blank" rel="noreferrer" className="block text-primary hover:underline">
+                        Live Demo: {item.liveUrl}
+                      </a>
+                    )}
+                    {item.notes && <p className="pt-1 text-heading-gray whitespace-pre-wrap">Notes: {item.notes}</p>}
+                    {item.decisionNote && <p className="pt-1 text-body-gray">Previous review note: {item.decisionNote}</p>}
                   </div>
-                  <time className="text-xs text-on-surface-variant">{new Date(item.submittedAt).toLocaleString()}</time>
-                </div>
 
-                <div className="rounded-xl bg-surface-container-low p-3 text-xs space-y-1">
-                  <a href={item.repositoryUrl} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">
-                    {item.repositoryUrl}
-                  </a>
-                  <div className="flex flex-wrap gap-3 text-on-surface-variant">
-                    {item.branchName && <span>Branch: {item.branchName}</span>}
-                    {item.commitSha && <span className="font-mono">Commit: {item.commitSha}</span>}
-                    <span>Verification: {item.repoVerificationStatus}</span>
-                  </div>
-                  {item.liveUrl && (
-                    <a href={item.liveUrl} target="_blank" rel="noreferrer" className="block text-primary hover:underline">
-                      Live Demo: {item.liveUrl}
-                    </a>
+                  {(item.aiReviewStatus !== 'NOT_REQUIRED' || item.project.isAiReviewPilot) && (
+                    <section className="rounded-xl border border-outline-variant bg-surface-container-low/60 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-bold text-heading-gray">AI Code Review Assistant (Admin Cross-Check)</h3>
+                          <span className="rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-medium text-on-surface-variant">
+                            Tests: {(aiReport?.metadata.requiredChecks?.automatedTests ?? item.project.requiresAutomatedTests) ? 'Required' : 'Optional'}
+                          </span>
+                          <span className="rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-medium text-on-surface-variant">
+                            CI: {(aiReport?.metadata.requiredChecks?.gitHubActionsCi ?? item.project.requiresGitHubActionsEvidence) ? 'Required' : 'Optional'}
+                          </span>
+                          {aiReport?.metadata && (
+                            <span className="text-[11px] text-on-surface-variant">
+                              {aiReport.metadata.model} · {aiReport.metadata.inspectedFiles.length}/{aiReport.metadata.reviewableFilesCount} files · {aiReport.metadata.analysisMode.replace('_', '-')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {aiReport && item.isLatest && item.status !== 'APPROVED' && (
+                            <button
+                              type="button"
+                              onClick={() => applyAiDraftToNote(item.id, aiReport)}
+                              className="rounded-lg border border-primary/40 bg-surface px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/10"
+                            >
+                              Use AI Suggestions in Feedback
+                            </button>
+                          )}
+                          {canRetryAi && (
+                            <button
+                              type="button"
+                              disabled={retryingAiId === item.id}
+                              onClick={() => void retryAiReview(item.id)}
+                              className="rounded-lg border border-outline-variant bg-surface px-3 py-1 text-xs font-semibold text-heading-gray hover:bg-surface-container disabled:opacity-50"
+                            >
+                              {retryingAiId === item.id ? 'Queuing…' : item.aiReviewStatus === 'FAILED' ? 'Retry AI Review' : 'Re-run AI Review'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {(item.aiReviewStatus === 'QUEUED' || item.aiReviewStatus === 'PROCESSING') && (
+                        <p className="text-xs text-body-gray">
+                          LangGraph code review is {item.aiReviewStatus === 'QUEUED' ? 'queued' : 'currently analyzing the verified commit snapshot'}. This page refreshes automatically.
+                        </p>
+                      )}
+
+                      {item.aiReviewStatus === 'SKIPPED_UNVERIFIED' && (
+                        <p className="text-xs text-body-gray">
+                          AI review was skipped because GitHub verification returned <code className="font-mono">UNVERIFIED_UNAVAILABLE</code> at submit time. Please inspect the repository link directly.
+                        </p>
+                      )}
+
+                      {item.aiReviewStatus === 'FAILED' && (
+                        <div className="rounded-lg bg-error-container/60 p-3 text-xs text-on-error-container">
+                          <strong>AI review error:</strong> {item.aiReviewError ?? 'Unknown failure.'}
+                        </div>
+                      )}
+
+                      {item.aiReviewStatus === 'COMPLETED' && aiReport && (
+                        <div className="space-y-3 text-xs">
+                          <p className="text-sm leading-5 text-heading-gray">{aiReport.summary}</p>
+
+                          {aiReport.previousFeedbackStatus !== 'NOT_APPLICABLE' && (
+                            <div className="rounded-lg border border-outline-variant bg-surface p-3 space-y-1">
+                              <span className="font-semibold text-heading-gray">
+                                Prior Feedback Check: {aiReport.previousFeedbackStatus.replace(/_/g, ' ')}
+                              </span>
+                              {aiReport.previousFeedbackSummary && (
+                                <p className="text-body-gray">{aiReport.previousFeedbackSummary}</p>
+                              )}
+                            </div>
+                          )}
+
+                          {aiReport.metadata.ciEvidence && (
+                            <div className="rounded-lg border border-outline-variant bg-surface p-2.5 text-body-gray">
+                              <strong className="text-heading-gray">GitHub Actions CI: </strong>
+                              {aiReport.metadata.ciEvidence.checked
+                                ? `${aiReport.metadata.ciEvidence.totalRuns} run(s) on commit · ${aiReport.metadata.ciEvidence.hasSuccessfulRun ? 'Passing run found' : 'No passing run found'}`
+                                : aiReport.metadata.ciEvidence.warning ?? 'Unavailable'}
+                            </div>
+                          )}
+
+                          {aiReport.rubricEvaluations.length > 0 && (
+                            <details open className="rounded-lg border border-outline-variant bg-surface p-3">
+                              <summary className="cursor-pointer font-semibold text-heading-gray">
+                                Rubric Cross-Check ({aiReport.rubricEvaluations.length} criteria)
+                              </summary>
+                              <div className="mt-2.5 divide-y divide-outline-variant">
+                                {aiReport.rubricEvaluations.map((rubric) => (
+                                  <div key={rubric.criterionKey} className="py-2 first:pt-0 last:pb-0 space-y-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <strong className="text-heading-gray">{rubric.criterionTitle}</strong>
+                                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${RUBRIC_STATUS_BADGE[rubric.status]}`}>
+                                        {rubric.status.replace(/_/g, ' ')}
+                                      </span>
+                                    </div>
+                                    <p className="text-body-gray">{rubric.rationale}</p>
+                                    {rubric.evidencePaths.length > 0 && (
+                                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                        {rubric.evidencePaths.map((filePath) => (
+                                          <a
+                                            key={filePath}
+                                            href={item.commitSha ? `${item.repositoryUrl}/blob/${item.commitSha}/${filePath}` : item.repositoryUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[11px] text-primary hover:underline"
+                                          >
+                                            {filePath}
+                                          </a>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </details>
+                          )}
+
+                          {aiReport.improvementSuggestions.length > 0 && (
+                            <details open className="rounded-lg border border-outline-variant bg-surface p-3">
+                              <summary className="cursor-pointer font-semibold text-heading-gray">
+                                Improvement Suggestions ({aiReport.improvementSuggestions.length})
+                              </summary>
+                              <ul className="mt-2.5 space-y-2">
+                                {aiReport.improvementSuggestions.map((suggestion, index) => (
+                                  <li key={`${suggestion.title}-${index}`} className="rounded-lg bg-surface-container-low p-2.5 space-y-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${SEVERITY_BADGE[suggestion.severity]}`}>
+                                        {suggestion.severity}
+                                      </span>
+                                      <span className="text-[10px] font-semibold uppercase text-on-surface-variant">
+                                        {suggestion.category.replace(/_/g, ' ')}
+                                      </span>
+                                      <strong className="text-heading-gray">{suggestion.title}</strong>
+                                    </div>
+                                    <p className="text-body-gray">{suggestion.detail}</p>
+                                    {suggestion.filePath && (
+                                      <a
+                                        href={item.commitSha ? `${item.repositoryUrl}/blob/${item.commitSha}/${suggestion.filePath}` : item.repositoryUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-block font-mono text-[11px] text-primary hover:underline"
+                                      >
+                                        {suggestion.filePath}
+                                      </a>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+
+                          {aiReport.strengths.length > 0 && (
+                            <details className="rounded-lg border border-outline-variant bg-surface p-3">
+                              <summary className="cursor-pointer font-semibold text-heading-gray">
+                                Strengths ({aiReport.strengths.length})
+                              </summary>
+                              <ul className="mt-2 list-disc space-y-1 pl-4 text-body-gray">
+                                {aiReport.strengths.map((strength, idx) => (
+                                  <li key={idx}>{strength}</li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+
+                          {aiReport.securityAndQualityFlags.length > 0 && (
+                            <div className="rounded-lg border border-error/30 bg-error-container/30 p-3 space-y-1">
+                              <strong className="text-on-error-container">Security & Quality Flags</strong>
+                              <ul className="list-disc space-y-1 pl-4 text-on-error-container">
+                                {aiReport.securityAndQualityFlags.map((flag, idx) => (
+                                  <li key={idx}>{flag}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {(aiReport.metadata.warnings.length > 0 || aiReport.metadata.inspectedFiles.length > 0) && (
+                            <details className="text-[11px] text-on-surface-variant">
+                              <summary className="cursor-pointer hover:text-heading-gray">
+                                Inspection coverage ({aiReport.metadata.inspectedFiles.length} files read)
+                                {aiReport.metadata.warnings.length ? ` · ${aiReport.metadata.warnings.length} notice(s)` : ''}
+                              </summary>
+                              <div className="mt-2 space-y-2 rounded-lg bg-surface p-2.5">
+                                {aiReport.metadata.warnings.map((warning, idx) => (
+                                  <p key={idx} className="text-body-gray">• {warning}</p>
+                                ))}
+                                <div className="flex flex-wrap gap-1.5">
+                                  {aiReport.metadata.inspectedFiles.map((file) => (
+                                    <span key={file.path} className="rounded bg-surface-container px-1.5 py-0.5 font-mono">
+                                      {file.path}{file.truncated ? ' (truncated)' : ''}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            </details>
+                          )}
+                        </div>
+                      )}
+                    </section>
                   )}
-                  {item.notes && <p className="pt-1 text-heading-gray whitespace-pre-wrap">Notes: {item.notes}</p>}
-                  {item.decisionNote && <p className="pt-1 text-body-gray">Previous review note: {item.decisionNote}</p>}
-                </div>
 
-                {item.isLatest && item.status !== 'APPROVED' && (
-                  <div className="space-y-3 border-t border-outline-variant pt-4">
-                    <textarea
-                      rows={2}
-                      value={notesById[item.id] ?? ''}
-                      onChange={(event) => setNotesById((current) => ({ ...current, [item.id]: event.target.value }))}
-                      placeholder="Reviewer feedback (required when requesting changes, optional when approving)..."
-                      className="block w-full rounded-lg border border-outline-variant px-3 py-2 text-sm"
-                    />
-                    <div className="flex flex-wrap gap-3">
-                      {item.status !== 'UNDER_REVIEW' && (
+                  {item.isLatest && item.status !== 'APPROVED' && (
+                    <div className="space-y-3 border-t border-outline-variant pt-4">
+                      <textarea
+                        rows={3}
+                        value={notesById[item.id] ?? ''}
+                        onChange={(event) => setNotesById((current) => ({ ...current, [item.id]: event.target.value }))}
+                        placeholder="Reviewer feedback (cross-check AI findings, add improvement suggestions, required when requesting changes)..."
+                        className="block w-full rounded-lg border border-outline-variant px-3 py-2 text-sm"
+                      />
+                      {(item.aiReviewStatus === 'QUEUED' || item.aiReviewStatus === 'PROCESSING') && (
+                        <p className="text-xs text-on-surface-variant">
+                          AI code review is still running. You can wait for its results to cross-check or submit your manual review anytime.
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-3">
+                        {item.status !== 'UNDER_REVIEW' && (
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            onClick={() => void submitReview(item.id, 'UNDER_REVIEW')}
+                            className="rounded-lg border border-outline-variant px-4 py-2 text-xs font-semibold text-heading-gray hover:bg-surface-container-low disabled:opacity-50"
+                          >
+                            Mark Under Review
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={busyId === item.id}
-                          onClick={() => void submitReview(item.id, 'UNDER_REVIEW')}
-                          className="rounded-lg border border-outline-variant px-4 py-2 text-xs font-semibold text-heading-gray hover:bg-surface-container-low disabled:opacity-50"
+                          onClick={() => void submitReview(item.id, 'CHANGES_REQUESTED')}
+                          className="rounded-lg border border-error px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 disabled:opacity-50"
                         >
-                          Mark Under Review
+                          Request Changes
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={busyId === item.id}
-                        onClick={() => void submitReview(item.id, 'CHANGES_REQUESTED')}
-                        className="rounded-lg border border-error px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 disabled:opacity-50"
-                      >
-                        Request Changes
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === item.id}
-                        onClick={() => void submitReview(item.id, 'APPROVED')}
-                        className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-primary-container disabled:opacity-50"
-                      >
-                        Approve Project
-                      </button>
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
+                          onClick={() => void submitReview(item.id, 'APPROVED')}
+                          className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-primary-container disabled:opacity-50"
+                        >
+                          Approve Project
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </article>
-            ))}
+                  )}
+                </article>
+              );
+            })}
             {totalPages > 1 && (
               <div className="flex items-center justify-between rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-3 text-sm text-body-gray">
                 <span>
