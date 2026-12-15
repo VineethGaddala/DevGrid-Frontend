@@ -46,6 +46,7 @@ const RoleCard: React.FC<RoleStackCardProps> = ({ role, onSelect, isLoading }) =
         </div>
         
         <button
+          type="button"
           className={`w-[95%] h-11 rounded-2xl font-body text-body font-semibold transition-colors mt-auto m-2 py-4 flex justify-center items-center
             ${role.availability
               ? 'bg-primary text-on-primary hover:bg-primary-container shadow-sm'
@@ -62,16 +63,110 @@ const RoleCard: React.FC<RoleStackCardProps> = ({ role, onSelect, isLoading }) =
   );
 };
 
+interface ConfirmSpecializationModalProps {
+  specialization: RoleStack;
+  isLoading: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+export const ConfirmSpecializationModal: React.FC<ConfirmSpecializationModalProps> = ({
+  specialization,
+  isLoading,
+  onCancel,
+  onConfirm,
+}) => {
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-specialization-title"
+      aria-describedby="confirm-specialization-description"
+      onClick={() => {
+        if (!isLoading) onCancel();
+      }}
+    >
+      <div
+        className="w-full max-w-md rounded-3xl border border-outline-variant bg-surface-container-lowest p-6 shadow-2xl sm:p-7"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start gap-4">
+          {/* <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-tertiary-fixed text-tertiary">
+            <span className="material-symbols-outlined text-2xl">warning</span>
+          </div> */}
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-tertiary">
+              Confirm Selection
+            </p>
+            <h3
+              id="confirm-specialization-title"
+              className="mt-1 text-xl font-semibold text-heading-gray"
+            >
+              Select {specialization.title}?
+            </h3>
+          </div>
+        </div>
+
+        <div id="confirm-specialization-description" className="mt-4 space-y-3 text-sm leading-6 text-body-gray">
+          <p>
+            Are you sure you want to select{' '}
+            <span className="font-semibold text-heading-gray">{specialization.title}</span>{' '}
+            as your specialization?
+          </p>
+          {/* <div className="rounded-2xl border border-tertiary/25 bg-tertiary-fixed/40 px-4 py-3 text-on-tertiary-fixed">
+            <p className="font-semibold">No undo after selection</p>
+            <p className="mt-0.5 text-xs leading-5 text-on-tertiary-fixed-variant">
+              Once confirmed, this specialization will be locked in as your active learning path and cannot be undone.
+            </p>
+          </div> */}
+        </div>
+
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={onCancel}
+            className="h-11 rounded-2xl border border-outline-variant bg-surface-container-low px-5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={onConfirm}
+            className="h-11 rounded-2xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isLoading ? 'Selecting...' : 'Yes, Confirm Selection'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const FullStackRolesPage: React.FC = () => {
   const navigate = useNavigate();
   const [roleStacks, setRoleStacks] = useState<RoleStack[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pendingSelection, setPendingSelection] = useState<RoleStack | null>(null);
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+
+  useEffect(() => {
+    if (!pendingSelection) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isLoading) {
+        setPendingSelection(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [pendingSelection, isLoading]);
 
   useEffect(() => {
     const fetchPaths = async () => {
@@ -100,6 +195,12 @@ const FullStackRolesPage: React.FC = () => {
     fetchPaths();
   }, []);
 
+  const handleRequestSelect = (pathId: string) => {
+    const selectedStack = roleStacks.find((stack) => stack.id === pathId);
+    if (!selectedStack || !selectedStack.availability || isLoading) return;
+    setPendingSelection(selectedStack);
+  };
+
   const handleSubmit = async (pathId: string) => {
     setIsLoading(true);
     setError(null);
@@ -116,6 +217,7 @@ const FullStackRolesPage: React.FC = () => {
         message = err.response.data.message || message;
       }
       setError(message);
+      setPendingSelection(null);
       console.error("Failed to select role:", err);
     } finally {
       setIsLoading(false);
@@ -154,12 +256,21 @@ const FullStackRolesPage: React.FC = () => {
                 <RoleCard 
                   key={stack.id || stack.title} 
                   role={stack} 
-                  onSelect={handleSubmit} 
+                  onSelect={handleRequestSelect} 
                   isLoading={isLoading} />
               ))}
             </div>
           )}
         </main>
+
+        {pendingSelection && (
+          <ConfirmSpecializationModal
+            specialization={pendingSelection}
+            isLoading={isLoading}
+            onCancel={() => setPendingSelection(null)}
+            onConfirm={() => void handleSubmit(pendingSelection.id)}
+          />
+        )}
 
       </div>
     </>
