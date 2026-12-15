@@ -23,44 +23,30 @@ const RoleCard: React.FC<RoleStackCardProps> = ({ role, onSelect, isLoading }) =
         <div className="flex flex-col gap-4 border-y border-outline-variant py-4 flex-grow">
           <div className="flex flex-col gap-1">
             <p className="text-sm leading-6 text-body-gray whitespace-pre-wrap">
-              {/* {isExpanded || (role.description && role.description.length <= 40)
-                ? role.description
-                : `${role.description.substring(0, 40)}... `}
-              {role.description.length > 40 && (
-                <button
-                  onClick={toggleExpanded}
-                  className="text-primary text-sm font-medium focus:outline-none hover:underline"
-                >
-                  {isExpanded ? 'Show Less' : 'Show More'}
-                </button>
-              )} */}
               {role.description}
             </p>
           </div>
           <div className="flex flex-col gap-2 mt-2">
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="bg-surface-container-low p-3 rounded-xl">
+          <div className="grid grid-cols-1">
+            {/* <div className="bg-surface-container-low p-3 rounded-xl">
               <span className="block text-label-caps font-label-caps text-on-surface-variant uppercase mb-1">Salary</span>
               <span className="font-body text-body font-semibold text-heading-gray">{role.salary}</span>
-            </div>
+            </div> */}
             <div className="bg-surface-container-low p-3 rounded-xl">
-              <span className="block text-label-caps font-label-caps text-on-surface-variant uppercase mb-1">Complexity</span>
+              <span className="block text-label-caps font-label-caps text-on-surface-variant uppercase mb-1">Learning Complexity</span>
               <span className="font-body text-body font-semibold text-info">{role.complexity}</span>
             </div>
           </div>
-          <div className="rounded-xl border border-primary/15 bg-primary/5 p-3">
-            <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold uppercase tracking-[0.1em] text-primary">Fresher demand</span><span className="text-sm font-bold text-primary">{role.fresherDemand}/100</span></div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-primary/15"><div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${role.fresherDemand}%` }} /></div></div>
-            <p className="mt-2 text-xs text-body-gray">Compared with other entry-level specializations.</p>
           </div>
           <div className="flex flex-col gap-1 mt-auto pt-2">
             <span className="font-label-caps text-label-caps text-on-surface-variant uppercase">Best Employers</span>
             <span className="font-body-sm text-body-sm text-on-surface">{Array.isArray(role.employers) ? role.employers.join(', ') : role.employers}</span>
           </div>
         </div>
+        
         <button
-          className={`w-full h-11 rounded-full font-body text-body font-semibold transition-colors mt-auto
+          className={`w-[95%] h-11 rounded-2xl font-body text-body font-semibold transition-colors mt-auto m-2 py-4 flex justify-center items-center
             ${role.availability
               ? 'bg-primary text-on-primary hover:bg-primary-container shadow-sm'
               : 'bg-surface-container-high text-on-surface-variant cursor-not-allowed'
