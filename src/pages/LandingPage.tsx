@@ -14,7 +14,6 @@ import {
   workflowSteps,
 } from '../data/landingContent';
 import { getAccessToken } from '../utils/auth';
-import { useAuthSession } from '../context/AuthSessionContext';
 
 const scrollToSection = (
   event: MouseEvent<HTMLAnchorElement>,
@@ -49,7 +48,6 @@ const scrollToSection = (
 
 export default function LandingPage() {
   const navigate = useNavigate();
-  const { isRestoringSession } = useAuthSession();
   const [accessToken, setAccessTokenState] = useState<string | null>(() => getAccessToken());
   const isSignedIn = Boolean(accessToken);
   const isReturningUser = !isSignedIn
@@ -93,14 +91,6 @@ export default function LandingPage() {
 
   const activePreview = heroPathPreviews.find((item) => item.id === selectedPreviewId) ?? heroPathPreviews[0];
   const activeStep = workflowSteps.find((step) => step.id === selectedStepId) ?? workflowSteps[0];
-
-  if (isRestoringSession && !accessToken) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background text-on-surface-variant text-sm font-body">
-        Restoring your session…
-      </div>
-    );
-  }
 
   return (
     <div className="landing-page">

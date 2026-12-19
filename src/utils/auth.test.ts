@@ -79,17 +79,13 @@ describe('in-memory access token storage', () => {
     });
   });
 
-  it('keeps access tokens in memory only and removes legacy localStorage tokens', async () => {
-    storage.setItem('devgrid_access_token', 'old-persisted-token');
-    storage.setItem('devgrid_refresh_token', 'old-refresh-token');
+  it('keeps access tokens in memory only and stores non-secret session hints', async () => {
     const auth = await import('./auth');
     const validToken = makeJwt(300);
 
     auth.setAccessToken(validToken);
 
     expect(auth.getAccessToken()).toBe(validToken);
-    expect(storage.getItem('devgrid_access_token')).toBeNull();
-    expect(storage.getItem('devgrid_refresh_token')).toBeNull();
     expect(storage.getItem('devgrid_session_active')).toBe('1');
     expect(storage.getItem('devgrid_has_logged_in')).toBe('1');
     expect(auth.hasStoredSessionToken()).toBe(true);
@@ -118,7 +114,6 @@ describe('in-memory access token storage', () => {
     expect(auth.getAccessToken()).toBeNull();
     expect(auth.hasStoredSessionToken()).toBe(false);
     expect(storage.getItem('devgrid_session_active')).toBeNull();
-    expect(storage.getItem('devgrid_refresh_token')).toBeNull();
     expect(storage.getItem('devgrid_has_logged_in')).toBe('1');
     expect(auth.default.defaults.headers.common['Authorization']).toBeUndefined();
   });

@@ -61,7 +61,7 @@ export const AppLayout = () => {
     const redirectIfProtectedRoute = () => {
       const path = window.location.pathname;
       if (path !== '/' && path !== '/login' && path !== '/signup') {
-        navigate('/', { replace: true });
+        navigate('/login', { replace: true });
       }
     };
 
@@ -69,27 +69,15 @@ export const AppLayout = () => {
       if (timer !== undefined) window.clearTimeout(timer);
       const token = getAccessToken();
       if (!token) {
-        if (hasStoredSessionToken()) {
-          void refreshAccessToken()
-            .then(() => { if (active) scheduleRefresh(); })
-            .catch((error: unknown) => {
-              if (!active) return;
-              if (isAuthRejectionError(error)) {
-                clearAuthSession();
-                redirectIfProtectedRoute();
-                return;
-              }
-              timer = window.setTimeout(scheduleRefresh, 15_000);
-            });
-        }
+        // Initial boot restoration is owned by AuthSessionProvider.
         return;
       }
 
       const payload = decodeToken(token);
       if (!payload?.exp) return;
 
-      // Refresh one minute before expiry so active pages do not wait for a 401.
-      const delay = Math.max(0, payload.exp * 1000 - Date.now() - 60_000);
+      // Refresh 30 seconds before expiry so active pages do not wait for a 401.
+      const delay = Math.max(0, payload.exp * 1000 - Date.now() - 30_000);
       timer = window.setTimeout(() => {
         void refreshAccessToken()
           .then(() => { if (active) scheduleRefresh(); })
@@ -119,6 +107,10 @@ export const AppLayout = () => {
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
+        if (!getAccessToken() && hasStoredSessionToken()) {
+          // Notify useAccessToken subscribers so AuthSessionProvider triggers a single restore.
+          window.dispatchEvent(new Event('devgrid:access-token-changed'));
+        }
         scheduleRefresh();
       }
     };

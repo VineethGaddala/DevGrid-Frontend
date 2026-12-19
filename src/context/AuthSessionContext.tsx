@@ -6,11 +6,13 @@ import {
   isAuthRejectionError,
   refreshAccessToken,
   useAccessToken,
+  useHasAuthenticatedSession,
 } from '../utils/auth';
 
 interface AuthSessionContextValue {
   isAuthReady: boolean;
   isRestoringSession: boolean;
+  isInitialRestore: boolean;
   hasTransientRestoreError: boolean;
   retryRestoreSession: () => void;
 }
@@ -18,12 +20,14 @@ interface AuthSessionContextValue {
 const AuthSessionContext = createContext<AuthSessionContextValue>({
   isAuthReady: true,
   isRestoringSession: false,
+  isInitialRestore: false,
   hasTransientRestoreError: false,
   retryRestoreSession: () => undefined,
 });
 
 export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const token = useAccessToken();
+  const hasAuthenticatedSession = useHasAuthenticatedSession();
   const [isAuthReady, setIsAuthReady] = useState<boolean>(
     () => Boolean(getAccessToken()) || !hasStoredSessionToken(),
   );
@@ -81,13 +85,16 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   }, [token, isAuthReady, refreshAttemptFailed, retryCounter]);
 
   const effectiveAuthReady = isAuthReady || Boolean(token);
+  const isRestoringSession = !effectiveAuthReady || needsSessionRestore;
+  const isInitialRestore = isRestoringSession && !hasAuthenticatedSession;
   const hasTransientRestoreError = refreshAttemptFailed && !token && hasStoredSessionToken();
 
   return (
     <AuthSessionContext.Provider
       value={{
         isAuthReady: effectiveAuthReady,
-        isRestoringSession: !effectiveAuthReady || needsSessionRestore,
+        isRestoringSession,
+        isInitialRestore,
         hasTransientRestoreError,
         retryRestoreSession,
       }}

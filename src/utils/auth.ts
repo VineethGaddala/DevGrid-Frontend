@@ -4,14 +4,14 @@ import axios, { isAxiosError } from 'axios';
 import type { DecodedTokenPayload, RefreshQueueItem } from '../types/authTypes';
 
 // --- Token Management and Refresh Logic ---
-const LEGACY_TOKEN_KEY = 'devgrid_access_token';
-const LEGACY_REFRESH_TOKEN_KEY = 'devgrid_refresh_token';
 const SESSION_ACTIVE_KEY = 'devgrid_session_active';
 const HAS_LOGGED_IN_KEY = 'devgrid_has_logged_in';
 const TOKEN_CHANGED_EVENT = 'devgrid:access-token-changed';
 const AUTH_CHANNEL_NAME = 'devgrid_auth';
 
 let inMemoryAccessToken: string | null = null;
+let hasAuthenticatedInTab = false;
+let lastKnownRoleInTab: string | null = null;
 
 type AuthBroadcastMessage =
   | { type: 'TOKEN_UPDATED'; accessToken: string }
@@ -35,11 +35,15 @@ const getAuthChannel = (): BroadcastChannel | null => {
       const msg = event.data;
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'TOKEN_UPDATED' && typeof msg.accessToken === 'string') {
+        hasAuthenticatedInTab = true;
         if (inMemoryAccessToken !== msg.accessToken) {
           inMemoryAccessToken = msg.accessToken;
+          lastKnownRoleInTab = decodeTokenRole(msg.accessToken);
           dispatchTokenChanged();
         }
       } else if (msg.type === 'SESSION_CLEARED') {
+        hasAuthenticatedInTab = false;
+        lastKnownRoleInTab = null;
         if (inMemoryAccessToken !== null) {
           inMemoryAccessToken = null;
           dispatchTokenChanged();
@@ -50,15 +54,29 @@ const getAuthChannel = (): BroadcastChannel | null => {
   return authChannel;
 };
 
+const decodeTokenRole = (token: string | null): string | null => {
+  if (!token) return null;
+  try {
+    return jwtDecode<DecodedTokenPayload>(token)?.role ?? null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Stores the access token in memory only (never in localStorage).
  * Syncs across tabs via BroadcastChannel and stores a non-secret session hint.
  */
 export const setAccessToken = (token: string | null) => {
   inMemoryAccessToken = token;
+  if (token) {
+    hasAuthenticatedInTab = true;
+    lastKnownRoleInTab = decodeTokenRole(token);
+  } else {
+    hasAuthenticatedInTab = false;
+    lastKnownRoleInTab = null;
+  }
   if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem(LEGACY_TOKEN_KEY);
-    localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
     if (token) {
       localStorage.setItem(SESSION_ACTIVE_KEY, '1');
       localStorage.setItem(HAS_LOGGED_IN_KEY, '1');
@@ -78,10 +96,6 @@ export const setAccessToken = (token: string | null) => {
 };
 
 export const clearAuthSession = () => {
-  if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
-    localStorage.removeItem(LEGACY_TOKEN_KEY);
-  }
   setAccessToken(null);
 };
 
@@ -92,8 +106,7 @@ export const clearAuthSession = () => {
 export const hasStoredSessionToken = (): boolean =>
   Boolean(
     inMemoryAccessToken ||
-      (typeof localStorage !== 'undefined' &&
-        (localStorage.getItem(SESSION_ACTIVE_KEY) || localStorage.getItem(LEGACY_TOKEN_KEY))),
+      (typeof localStorage !== 'undefined' && localStorage.getItem(SESSION_ACTIVE_KEY)),
   );
 
 /**
@@ -113,6 +126,8 @@ const subscribeToAccessToken = (callback: () => void) => {
     if (event.key === null || event.key === SESSION_ACTIVE_KEY) {
       if (typeof localStorage !== 'undefined' && !localStorage.getItem(SESSION_ACTIVE_KEY)) {
         inMemoryAccessToken = null;
+        hasAuthenticatedInTab = false;
+        lastKnownRoleInTab = null;
       }
       callback();
     }
@@ -127,6 +142,12 @@ const subscribeToAccessToken = (callback: () => void) => {
 
 export const useAccessToken = (): string | null =>
   useSyncExternalStore(subscribeToAccessToken, getAccessToken, () => null);
+
+export const useHasAuthenticatedSession = (): boolean =>
+  useSyncExternalStore(subscribeToAccessToken, () => hasAuthenticatedInTab, () => false);
+
+export const useLastKnownRole = (): string | null =>
+  useSyncExternalStore(subscribeToAccessToken, () => lastKnownRoleInTab, () => null);
 
 export const apiBaseUrl = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '');
 
@@ -147,11 +168,13 @@ const runWithCrossTabLock = async <T>(fn: () => Promise<T>): Promise<T> => {
   return fn();
 };
 
+const REFRESH_REQUEST_TIMEOUT_MS = 90_000;
+
 const postRefreshRequest = async (): Promise<string> => {
   const { data } = await axios.post(
     `${apiBaseUrl}/auth/refresh`,
     {},
-    { withCredentials: true, timeout: 35_000 },
+    { withCredentials: true, timeout: REFRESH_REQUEST_TIMEOUT_MS },
   );
   if (typeof data.accessToken !== 'string' || !data.accessToken) {
     throw new Error('Refresh response did not include an access token.');
@@ -320,7 +343,7 @@ apiClient.interceptors.response.use(
         clearAuthSession();
         const path = window.location.pathname;
         if (path !== '/' && path !== '/login' && path !== '/signup') {
-          window.location.href = '/';
+          window.location.href = '/login';
         }
       }
       return Promise.reject(refreshError);
