@@ -14,6 +14,7 @@ import {
   workflowSteps,
 } from '../data/landingContent';
 import { getAccessToken } from '../utils/auth';
+import { useAuthSession } from '../context/AuthSessionContext';
 
 const scrollToSection = (
   event: MouseEvent<HTMLAnchorElement>,
@@ -48,13 +49,17 @@ const scrollToSection = (
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { isRestoringSession } = useAuthSession();
   const [accessToken, setAccessTokenState] = useState<string | null>(() => getAccessToken());
   const isSignedIn = Boolean(accessToken);
+  const isReturningUser = !isSignedIn
+    && typeof window !== 'undefined'
+    && Boolean(window.localStorage?.getItem('devgrid_has_logged_in'));
 
   useEffect(() => {
     const syncToken = () => setAccessTokenState(getAccessToken());
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === 'devgrid_access_token') {
+      if (event.key === null || event.key === 'devgrid_session_active') {
         syncToken();
       }
     };
@@ -76,9 +81,11 @@ export default function LandingPage() {
     }
   }, [accessToken, navigate]);
 
-  const primaryHref = isSignedIn ? '/home' : '/signup';
-  const primaryLabel = isSignedIn ? 'Go to Dashboard' : 'Start';
-  const navCtaLabel = isSignedIn ? 'Dashboard' : 'Start';
+  const primaryHref = isSignedIn ? '/home' : isReturningUser ? '/login' : '/signup';
+  const primaryLabel = isSignedIn ? 'Go to Dashboard' : isReturningUser ? 'Log in' : 'Start';
+  const navCtaLabel = isSignedIn ? 'Dashboard' : isReturningUser ? 'Log in' : 'Start';
+  const secondaryAuthHref = isReturningUser ? '/signup' : '/login';
+  const secondaryAuthLabel = isReturningUser ? 'Sign up' : 'Log in';
 
   const [selectedPreviewId, setSelectedPreviewId] = useState<'fullstack' | 'ai' | 'ml'>('fullstack');
   const [selectedStepId, setSelectedStepId] = useState<'role' | 'assess' | 'project'>('role');
@@ -86,6 +93,14 @@ export default function LandingPage() {
 
   const activePreview = heroPathPreviews.find((item) => item.id === selectedPreviewId) ?? heroPathPreviews[0];
   const activeStep = workflowSteps.find((step) => step.id === selectedStepId) ?? workflowSteps[0];
+
+  if (isRestoringSession && !accessToken) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-on-surface-variant text-sm font-body">
+        Restoring your session…
+      </div>
+    );
+  }
 
   return (
     <div className="landing-page">
@@ -110,8 +125,8 @@ export default function LandingPage() {
 
           <div className="landing-nav-actions">
             {!isSignedIn && (
-              <Link to="/login" className="landing-login">
-                Log in
+              <Link to={secondaryAuthHref} className="landing-login">
+                {secondaryAuthLabel}
               </Link>
             )}
             <Link to={primaryHref} className="landing-button landing-button-nav">
@@ -145,8 +160,8 @@ export default function LandingPage() {
                 </a>
               ))}
               {!isSignedIn && (
-                <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
-                  Log in
+                <Link to={secondaryAuthHref} onClick={() => setMobileMenuOpen(false)}>
+                  {secondaryAuthLabel}
                 </Link>
               )}
             </div>
@@ -430,8 +445,8 @@ export default function LandingPage() {
                   <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
                 </Link>
                 {!isSignedIn && (
-                  <Link to="/login" className="landing-button landing-button-ghost-light">
-                    Log in
+                  <Link to={secondaryAuthHref} className="landing-button landing-button-ghost-light">
+                    {secondaryAuthLabel}
                   </Link>
                 )}
               </div>
@@ -450,7 +465,7 @@ export default function LandingPage() {
           <nav className="landing-footer-links" aria-label="Footer navigation">
             <a href="#paths" onClick={(event) => scrollToSection(event, 'paths')}>Career Paths</a>
             <a href="#workflow" onClick={(event) => scrollToSection(event, 'workflow')}>How It Works</a>
-            {!isSignedIn && <Link to="/login">Log in</Link>}
+            {!isSignedIn && <Link to={secondaryAuthHref}>{secondaryAuthLabel}</Link>}
             <Link to={primaryHref}>{primaryLabel}</Link>
           </nav>
 

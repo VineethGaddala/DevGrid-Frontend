@@ -1,10 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  clearAuthSession,
   getAccessToken,
   hasStoredSessionToken,
   isAuthRejectionError,
   refreshAccessToken,
-  setAccessToken,
   useAccessToken,
 } from '../utils/auth';
 
@@ -24,9 +24,19 @@ const AuthSessionContext = createContext<AuthSessionContextValue>({
 
 export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const token = useAccessToken();
-  const [isAuthReady, setIsAuthReady] = useState<boolean>(() => Boolean(getAccessToken()));
+  const [isAuthReady, setIsAuthReady] = useState<boolean>(
+    () => Boolean(getAccessToken()) || !hasStoredSessionToken(),
+  );
   const [refreshAttemptFailed, setRefreshAttemptFailed] = useState(false);
   const [retryCounter, setRetryCounter] = useState(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const retryRestoreSession = useCallback(() => {
     setRefreshAttemptFailed(false);
@@ -36,6 +46,16 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const needsSessionRestore = !token && hasStoredSessionToken() && !refreshAttemptFailed;
 
   useEffect(() => {
+    const onOnline = () => {
+      if (refreshAttemptFailed) {
+        retryRestoreSession();
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [refreshAttemptFailed, retryRestoreSession]);
+
+  useEffect(() => {
     if (token) {
       return;
     }
@@ -43,35 +63,31 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    let active = true;
     void refreshAccessToken()
       .then(() => {
-        if (active) setRefreshAttemptFailed(false);
+        if (mountedRef.current) setRefreshAttemptFailed(false);
       })
       .catch((error: unknown) => {
-        if (!active) return;
+        if (!mountedRef.current) return;
         if (isAuthRejectionError(error)) {
-          setAccessToken(null);
-        } else {
+          clearAuthSession();
+        } else if (!getAccessToken()) {
           setRefreshAttemptFailed(true);
         }
       })
       .finally(() => {
-        if (active) setIsAuthReady(true);
+        if (mountedRef.current) setIsAuthReady(true);
       });
-
-    return () => {
-      active = false;
-    };
   }, [token, isAuthReady, refreshAttemptFailed, retryCounter]);
 
+  const effectiveAuthReady = isAuthReady || Boolean(token);
   const hasTransientRestoreError = refreshAttemptFailed && !token && hasStoredSessionToken();
 
   return (
     <AuthSessionContext.Provider
       value={{
-        isAuthReady,
-        isRestoringSession: !isAuthReady || needsSessionRestore,
+        isAuthReady: effectiveAuthReady,
+        isRestoringSession: !effectiveAuthReady || needsSessionRestore,
         hasTransientRestoreError,
         retryRestoreSession,
       }}

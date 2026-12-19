@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import Header from '../components/Header';
-import apiClient, { setAccessToken } from '../utils/auth';
+import apiClient, { clearAuthSession } from '../utils/auth';
 import type { Achievement, ProfileResponse,} from '../types/profile';
 import type { NotificationPreferences, NotificationsResponse } from '../types/peer';
 import { disablePushNotifications, enablePushNotifications, getPushEnabled, pushNotificationsSupported } from '../utils/pushNotifications';
@@ -140,9 +140,9 @@ export default function ProfilePage() {
   const logout = async () => {
     setIsSavingSettings(true);
     try {
-      await apiClient.post('/auth/logout');
+      await apiClient.post('/auth/logout', {});
     } finally {
-      setAccessToken(null);
+      clearAuthSession();
       navigate('/');
     }
   };

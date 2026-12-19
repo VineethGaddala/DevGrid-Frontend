@@ -237,7 +237,7 @@ export default function Home() {
     <div className="bg-background text-on-surface font-body pt-14 pb-20 md:pb-0 antialiased min-h-screen">
       <Header />
 
-      <main className="px-gutter-mobile pt-6 pb-6 space-y-section-gap max-w-container-max mx-auto">
+      <main className="px-gutter-mobile pt-10 pb-6 space-y-section-gap max-w-container-max mx-auto">
         
       {userState === 'NEW_USER' && (
         <section className="flex flex-col space-y-6 pt-4 pb-8">

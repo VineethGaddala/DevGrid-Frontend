@@ -4,43 +4,116 @@ import axios, { isAxiosError } from 'axios';
 import type { DecodedTokenPayload, RefreshQueueItem } from '../types/authTypes';
 
 // --- Token Management and Refresh Logic ---
-const TOKEN_KEY = 'devgrid_access_token';
+const LEGACY_TOKEN_KEY = 'devgrid_access_token';
+const LEGACY_REFRESH_TOKEN_KEY = 'devgrid_refresh_token';
+const SESSION_ACTIVE_KEY = 'devgrid_session_active';
+const HAS_LOGGED_IN_KEY = 'devgrid_has_logged_in';
 const TOKEN_CHANGED_EVENT = 'devgrid:access-token-changed';
+const AUTH_CHANNEL_NAME = 'devgrid_auth';
 
-/**
- * Stores the access token in localStorage.
- * If the token is null, it removes it from storage.
- */
-export const setAccessToken = (token: string | null) => {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
+let inMemoryAccessToken: string | null = null;
+
+type AuthBroadcastMessage =
+  | { type: 'TOKEN_UPDATED'; accessToken: string }
+  | { type: 'SESSION_CLEARED' };
+
+let authChannel: BroadcastChannel | null = null;
+let authChannelInitialized = false;
+
+const dispatchTokenChanged = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(TOKEN_CHANGED_EVENT));
   }
-  window.dispatchEvent(new Event(TOKEN_CHANGED_EVENT));
+};
+
+const getAuthChannel = (): BroadcastChannel | null => {
+  if (typeof BroadcastChannel === 'undefined') return null;
+  if (!authChannelInitialized) {
+    authChannelInitialized = true;
+    authChannel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+    authChannel.onmessage = (event: MessageEvent<AuthBroadcastMessage>) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'TOKEN_UPDATED' && typeof msg.accessToken === 'string') {
+        if (inMemoryAccessToken !== msg.accessToken) {
+          inMemoryAccessToken = msg.accessToken;
+          dispatchTokenChanged();
+        }
+      } else if (msg.type === 'SESSION_CLEARED') {
+        if (inMemoryAccessToken !== null) {
+          inMemoryAccessToken = null;
+          dispatchTokenChanged();
+        }
+      }
+    };
+  }
+  return authChannel;
 };
 
 /**
- * Indicates whether a token string exists in localStorage (even if expired).
- * Cleared only on explicit logout or confirmed 401/403 refresh rejection.
+ * Stores the access token in memory only (never in localStorage).
+ * Syncs across tabs via BroadcastChannel and stores a non-secret session hint.
  */
-export const hasStoredSessionToken = (): boolean => Boolean(localStorage.getItem(TOKEN_KEY));
+export const setAccessToken = (token: string | null) => {
+  inMemoryAccessToken = token;
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
+    if (token) {
+      localStorage.setItem(SESSION_ACTIVE_KEY, '1');
+      localStorage.setItem(HAS_LOGGED_IN_KEY, '1');
+    } else {
+      localStorage.removeItem(SESSION_ACTIVE_KEY);
+    }
+  }
+  if (!token) {
+    delete apiClient.defaults.headers.common['Authorization'];
+  }
+  getAuthChannel()?.postMessage(
+    token
+      ? ({ type: 'TOKEN_UPDATED', accessToken: token } satisfies AuthBroadcastMessage)
+      : ({ type: 'SESSION_CLEARED' } satisfies AuthBroadcastMessage),
+  );
+  dispatchTokenChanged();
+};
+
+export const clearAuthSession = () => {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+  }
+  setAccessToken(null);
+};
 
 /**
- * Retrieves the access token from localStorage if present and not expired.
- * Does not mutate localStorage so expired-session detection can trigger a refresh.
+ * Indicates whether a session exists (in memory or indicated in localStorage across reloads).
+ * Cleared only on explicit logout or confirmed 401/403 refresh rejection.
+ */
+export const hasStoredSessionToken = (): boolean =>
+  Boolean(
+    inMemoryAccessToken ||
+      (typeof localStorage !== 'undefined' &&
+        (localStorage.getItem(SESSION_ACTIVE_KEY) || localStorage.getItem(LEGACY_TOKEN_KEY))),
+  );
+
+/**
+ * Retrieves the in-memory access token if present and not expired.
+ * Does not clear session hints so expired-session detection can trigger a refresh.
  */
 export const getAccessToken = (): string | null => {
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (!token || isTokenExpired(token)) {
+  if (!inMemoryAccessToken || isTokenExpired(inMemoryAccessToken)) {
     return null;
   }
-  return token;
+  return inMemoryAccessToken;
 };
 
 const subscribeToAccessToken = (callback: () => void) => {
+  getAuthChannel();
   const onStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key === TOKEN_KEY) {
+    if (event.key === null || event.key === SESSION_ACTIVE_KEY) {
+      if (typeof localStorage !== 'undefined' && !localStorage.getItem(SESSION_ACTIVE_KEY)) {
+        inMemoryAccessToken = null;
+      }
       callback();
     }
   };
@@ -75,7 +148,11 @@ const runWithCrossTabLock = async <T>(fn: () => Promise<T>): Promise<T> => {
 };
 
 const postRefreshRequest = async (): Promise<string> => {
-  const { data } = await axios.post(`${apiBaseUrl}/auth/refresh`, {}, { withCredentials: true, timeout: 12_000 });
+  const { data } = await axios.post(
+    `${apiBaseUrl}/auth/refresh`,
+    {},
+    { withCredentials: true, timeout: 35_000 },
+  );
   if (typeof data.accessToken !== 'string' || !data.accessToken) {
     throw new Error('Refresh response did not include an access token.');
   }
@@ -91,7 +168,7 @@ const executeRefreshRequest = async (): Promise<string> => {
     return await postRefreshRequest();
   } catch (error) {
     // If a sibling tab rotated the token just before our request reached the server,
-    // wait briefly for localStorage to sync and reuse the fresh token, or retry once.
+    // wait briefly for BroadcastChannel to sync and reuse the fresh token, or retry once.
     if (isAxiosError(error) && error.response?.status === 409) {
       for (let attempt = 0; attempt < 3; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 150));
@@ -120,7 +197,7 @@ export const isAuthRejectionError = (error: unknown): boolean => {
 
 
 const apiClient = axios.create({
-  baseURL: apiBaseUrl, // Use the Vite proxy in dev or VITE_API_URL in prod
+  baseURL: apiBaseUrl, 
   withCredentials: true, // Important for sending httpOnly cookies (refresh token)
 });
 
@@ -240,8 +317,11 @@ apiClient.interceptors.response.use(
 
       processQueue(refreshError, null);
       if (isAuthRejectionError(e)) {
-        setAccessToken(null);
-        window.location.href = '/';
+        clearAuthSession();
+        const path = window.location.pathname;
+        if (path !== '/' && path !== '/login' && path !== '/signup') {
+          window.location.href = '/';
+        }
       }
       return Promise.reject(refreshError);
     } finally {

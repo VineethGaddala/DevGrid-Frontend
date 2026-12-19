@@ -3,13 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider, Outlet, useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
 import {
+  clearAuthSession,
   decodeToken,
   getAccessToken,
   hasStoredSessionToken,
   isAuthRejectionError,
   isTokenExpired,
   refreshAccessToken,
-  setAccessToken,
 } from './utils/auth';
 import { AuthSessionProvider } from './context/AuthSessionContext';
 import AppErrorBoundary from './components/AppErrorBoundary';
@@ -58,6 +58,13 @@ export const AppLayout = () => {
     let timer: number | undefined;
     let active = true;
 
+    const redirectIfProtectedRoute = () => {
+      const path = window.location.pathname;
+      if (path !== '/' && path !== '/login' && path !== '/signup') {
+        navigate('/', { replace: true });
+      }
+    };
+
     const scheduleRefresh = () => {
       if (timer !== undefined) window.clearTimeout(timer);
       const token = getAccessToken();
@@ -68,8 +75,8 @@ export const AppLayout = () => {
             .catch((error: unknown) => {
               if (!active) return;
               if (isAuthRejectionError(error)) {
-                setAccessToken(null);
-                navigate('/', { replace: true });
+                clearAuthSession();
+                redirectIfProtectedRoute();
                 return;
               }
               timer = window.setTimeout(scheduleRefresh, 15_000);
@@ -90,8 +97,8 @@ export const AppLayout = () => {
             if (!active) return;
             const currentToken = getAccessToken();
             if (isAuthRejectionError(error)) {
-              setAccessToken(null);
-              navigate('/', { replace: true });
+              clearAuthSession();
+              redirectIfProtectedRoute();
               return;
             }
             // Retry on transient failures while current token is valid, or after short backoff
@@ -106,7 +113,7 @@ export const AppLayout = () => {
 
     const onTokenChanged = () => scheduleRefresh();
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === 'devgrid_access_token') {
+      if (event.key === null || event.key === 'devgrid_session_active') {
         scheduleRefresh();
       }
     };
