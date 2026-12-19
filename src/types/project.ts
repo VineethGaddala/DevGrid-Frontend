@@ -27,6 +27,76 @@ export type AiReviewStatus =
 
 export type AiReviewVerdict = 'LOOKS_CLEAR' | 'NEEDS_ATTENTION' | 'INCOMPLETE';
 
+export type AuthenticityStatus = 'NOT_CHECKED' | 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+export type AuthenticityRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
+export interface AuthenticityFlag {
+  code: string;
+  severity: 'INFO' | 'WARN' | 'HIGH';
+  title: string;
+  detail: string;
+}
+
+export interface AuthenticityReport {
+  version: string;
+  riskLevel: AuthenticityRiskLevel;
+  riskScore: number;
+  flags: AuthenticityFlag[];
+  signals: {
+    ownership: {
+      verifiedGitHubLogin: string | null;
+      repoOwner: string;
+      ownerMatchesVerifiedUser: boolean;
+    };
+    fork: {
+      isFork: boolean;
+      parentFullName: string | null;
+      aheadBy: number | null;
+      behindBy: number | null;
+      untouchedFork: boolean;
+    };
+    commits: {
+      totalInspected: number;
+      cappedAt30: boolean;
+      ownerCommitCount: number;
+      ownerCommitRatio: number;
+      externalAuthors: Array<{
+        login: string | null;
+        email: string | null;
+        name: string | null;
+        count: number;
+      }>;
+      firstCommitAt: string | null;
+      lastCommitAt: string | null;
+      commitSpanHours: number | null;
+      maxBurstClusterCount: number;
+      inspectedCommitStatsCount: number;
+      largestCommitSha: string | null;
+      largestCommitAdditions: number | null;
+      largestCommitFiles: number | null;
+      suspiciousZipDump: boolean;
+    };
+    timeline: {
+      projectUnlockedAt: string | null;
+      repoCreatedAt: string | null;
+      hoursBetweenUnlockAndRepoCreate: number | null;
+      createdBeforeUnlockDays: number | null;
+      rapidDumpMinutesAfterCreate: number | null;
+    };
+    identityArtifacts: {
+      checkedFiles: string[];
+      suspiciousMatches: Array<{
+        file: string;
+        field: string;
+        foundValue: string;
+        reason: string;
+      }>;
+    };
+  };
+  warnings: string[];
+  checkedAt: string;
+}
+
 export interface AiRubricEvaluation {
   criterionKey: string;
   criterionTitle: string;
@@ -154,6 +224,12 @@ export interface PathProjectSummary {
 
 export interface ProjectDetailResponse {
   path: { id: string; title: string };
+  github?: {
+    connected: boolean;
+    login: string | null;
+    avatarUrl: string | null;
+    requireOAuthForSubmission: boolean;
+  };
   project: {
     id: string;
     slug: string;
@@ -193,6 +269,9 @@ export interface ProjectDetailResponse {
     repoOwner: string;
     repoName: string;
     repoMetadataJson?: Record<string, unknown> | null;
+    submittedGitHubLogin?: string | null;
+    authenticityStatus?: AuthenticityStatus;
+    authenticityRiskLevel?: AuthenticityRiskLevel | null;
   }>;
 }
 
@@ -242,6 +321,12 @@ export interface AdminSubmissionRow {
   branchName: string | null;
   commitSha: string | null;
   repoVerificationStatus: 'VERIFIED' | 'UNVERIFIED_UNAVAILABLE';
+  submittedGitHubLogin?: string | null;
+  authenticityStatus: AuthenticityStatus;
+  authenticityRiskLevel: AuthenticityRiskLevel | null;
+  authenticityReportJson: AuthenticityReport | null;
+  authenticityError: string | null;
+  authenticityCheckedAt: string | null;
   aiReviewStatus: AiReviewStatus;
   aiReviewVerdict: AiReviewVerdict | null;
   aiReviewJson: AiCodeReviewReport | null;

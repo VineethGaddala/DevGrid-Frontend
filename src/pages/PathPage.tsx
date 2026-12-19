@@ -68,7 +68,7 @@ const PathProjectNode: React.FC<{ node: PathNodeData }> = ({ node }) => {
   const projectStatus = node.projectStatus ?? 'LOCKED';
   const statusMeta = PROJECT_STATUS_META[projectStatus];
   const isLocked = projectStatus === 'LOCKED';
-  const isApproved = projectStatus === 'APPROVED'; // max-w-container-max
+  const isApproved = projectStatus === 'APPROVED';
 
   return (
     <div className="relative grid w-full grid-cols-[3rem_1fr] gap-4 items-start">

@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import Header from '../components/Header';
 import apiClient, { clearAuthSession } from '../utils/auth';
+import {
+  disconnectGitHubAccount,
+  extractGitHubErrorMessage,
+  getGitHubOAuthStatusBanner,
+  startGitHubAccountLink,
+} from '../utils/githubOAuth';
 import type { Achievement, ProfileResponse,} from '../types/profile';
 import type { NotificationPreferences, NotificationsResponse } from '../types/peer';
 import { disablePushNotifications, enablePushNotifications, getPushEnabled, pushNotificationsSupported } from '../utils/pushNotifications';
@@ -54,7 +60,19 @@ export default function ProfilePage() {
   const [isLoadingSettings, setIsLoadingSettings] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
+  const [isGitHubBusy, setIsGitHubBusy] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [githubBanner, setGithubBanner] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    () => getGitHubOAuthStatusBanner(searchParams.get('github')),
+  );
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!searchParams.has('github')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('github');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -134,6 +152,38 @@ export default function ProfilePage() {
       setSettingsMessage('Could not save notification preferences.');
     } finally {
       setIsSavingSettings(false);
+    }
+  };
+
+  const handleConnectGitHub = async () => {
+    setIsGitHubBusy(true);
+    setGithubBanner(null);
+    try {
+      await startGitHubAccountLink('/profile');
+    } catch (err: unknown) {
+      setGithubBanner({
+        tone: 'error',
+        text: extractGitHubErrorMessage(err, 'Could not start GitHub verification.'),
+      });
+      setIsGitHubBusy(false);
+    }
+  };
+
+  const handleDisconnectGitHub = async () => {
+    setIsGitHubBusy(true);
+    setGithubBanner(null);
+    try {
+      await disconnectGitHubAccount();
+      const refreshed = await requestProfile();
+      setData(refreshed);
+      setGithubBanner({ tone: 'success', text: 'GitHub account disconnected.' });
+    } catch (err: unknown) {
+      setGithubBanner({
+        tone: 'error',
+        text: extractGitHubErrorMessage(err, 'Could not disconnect GitHub account.'),
+      });
+    } finally {
+      setIsGitHubBusy(false);
     }
   };
 
@@ -283,6 +333,72 @@ export default function ProfilePage() {
                     <div className="flex gap-3"><span className="material-symbols-outlined text-primary">event</span><div><dt className="text-xs text-body-gray">Graduation year</dt><dd className="text-sm font-semibold">{data.profile.graduationYear ?? 'Not added'}</dd></div></div>
                     <div className="flex gap-3"><span className="material-symbols-outlined text-primary">calendar_month</span><div><dt className="text-xs text-body-gray">DevGrid member since</dt><dd className="text-sm font-semibold">{formatDate(data.profile.joinedAt)}</dd></div></div>
                   </dl>
+
+                  <div className="mt-6 border-t border-outline-variant pt-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Connected GitHub</p>
+                        <p className="text-xs text-body-gray">Used to verify repository ownership on project submissions.</p>
+                      </div>
+                    </div>
+
+                    {githubBanner && (
+                      <div
+                        className={`rounded-xl p-3 text-xs font-medium ${
+                          githubBanner.tone === 'success'
+                            ? 'bg-secondary-container/60 text-on-secondary-container'
+                            : 'bg-error-container text-on-error-container'
+                        }`}
+                      >
+                        {githubBanner.text}
+                      </div>
+                    )}
+
+                    {data.github?.connected && data.github.login ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {data.github.avatarUrl && (
+                            <img
+                              src={data.github.avatarUrl}
+                              alt={`@${data.github.login}`}
+                              className="h-8 w-8 rounded-full border border-outline-variant"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <a
+                              href={`https://github.com/${data.github.login}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block truncate text-sm font-semibold text-primary hover:underline"
+                            >
+                              @{data.github.login}
+                            </a>
+                            <span className="block text-[11px] text-on-surface-variant">
+                              Verified {data.github.connectedAt ? formatDate(data.github.connectedAt) : ''}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isGitHubBusy}
+                          onClick={() => void handleDisconnectGitHub()}
+                          className="rounded-full border border-outline-variant bg-surface px-3 py-1 text-xs font-semibold text-heading-gray hover:bg-surface-container disabled:opacity-50"
+                        >
+                          {isGitHubBusy ? 'Updating...' : 'Disconnect'}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isGitHubBusy}
+                        onClick={() => void handleConnectGitHub()}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary shadow-sm hover:bg-primary-container disabled:opacity-60"
+                      >
+                        <span className="material-symbols-outlined text-base">link</span>
+                        {isGitHubBusy ? 'Redirecting to GitHub...' : 'Connect GitHub Account'}
+                      </button>
+                    )}
+                  </div>
                 </section>
 
                 <section className="min-w-0 rounded-card border border-outline-variant bg-surface-container-lowest p-6 shadow-sm md:p-7">

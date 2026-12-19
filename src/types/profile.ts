@@ -18,6 +18,13 @@ export interface ProfileResponse {
     graduationYear: number | null;
     bio: string | null;
   };
+  github?: {
+    connected: boolean;
+    id: string | null;
+    login: string | null;
+    avatarUrl: string | null;
+    connectedAt: string | null;
+  };
   learning: {
     role: { id: string; title: string };
     path: { id: string; title: string };

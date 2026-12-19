@@ -8,6 +8,8 @@ import type {
   AiCodeReviewReport,
   AiReviewStatus,
   AiReviewVerdict,
+  AuthenticityRiskLevel,
+  AuthenticityStatus,
   PaginatedResponse,
   ProjectSubmissionStatus,
 } from '../../types/project';
@@ -42,6 +44,26 @@ const SEVERITY_BADGE: Record<'HIGH' | 'MEDIUM' | 'LOW', string> = {
   LOW: 'bg-surface-container text-on-surface-variant',
 };
 
+const AUTHENTICITY_RISK_META: Record<AuthenticityRiskLevel, { label: string; badgeClass: string }> = {
+  LOW: { label: 'Low Risk', badgeClass: 'bg-secondary-container text-on-secondary-container' },
+  MEDIUM: { label: 'Medium Risk', badgeClass: 'bg-tertiary/15 text-tertiary' },
+  HIGH: { label: 'High Risk', badgeClass: 'bg-error-container text-on-error-container' },
+};
+
+const AUTHENTICITY_STATUS_META: Record<AuthenticityStatus, { label: string; badgeClass: string }> = {
+  NOT_CHECKED: { label: 'Authenticity Not Checked', badgeClass: 'bg-surface-container text-on-surface-variant' },
+  QUEUED: { label: 'Authenticity Queued', badgeClass: 'bg-info/15 text-info' },
+  PROCESSING: { label: 'Checking Repo…', badgeClass: 'bg-tertiary/15 text-tertiary' },
+  COMPLETED: { label: 'Authenticity Checked', badgeClass: 'bg-secondary-container text-on-secondary-container' },
+  FAILED: { label: 'Authenticity Failed', badgeClass: 'bg-error-container text-on-error-container' },
+};
+
+const AUTHENTICITY_FLAG_BADGE: Record<'INFO' | 'WARN' | 'HIGH', string> = {
+  INFO: 'bg-surface-container text-on-surface-variant',
+  WARN: 'bg-tertiary/15 text-tertiary',
+  HIGH: 'bg-error-container text-on-error-container',
+};
+
 const formatAiSuggestionsDraft = (report: AiCodeReviewReport): string => {
   const lines: string[] = [];
   if (report.summary) {
@@ -69,6 +91,7 @@ export default function AdminSubmissionsPage() {
   const [submissions, setSubmissions] = useState<AdminSubmissionRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<'' | ProjectSubmissionStatus>('');
   const [aiReviewFilter, setAiReviewFilter] = useState<'' | AiReviewStatus>('');
+  const [authenticityRiskFilter, setAuthenticityRiskFilter] = useState<'' | AuthenticityRiskLevel>('');
   const [projectFilter, setProjectFilter] = useState('');
   const [pathFilter, setPathFilter] = useState('');
   const [projects, setProjects] = useState<Array<{ id: string; title: string }>>([]);
@@ -79,6 +102,7 @@ export default function AdminSubmissionsPage() {
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [retryingAiId, setRetryingAiId] = useState<string | null>(null);
+  const [retryingAuthId, setRetryingAuthId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,6 +131,7 @@ export default function AdminSubmissionsPage() {
           page,
           ...(statusFilter ? { status: statusFilter } : {}),
           ...(aiReviewFilter ? { aiReviewStatus: aiReviewFilter } : {}),
+          ...(authenticityRiskFilter ? { authenticityRiskLevel: authenticityRiskFilter } : {}),
           ...(projectFilter ? { projectId: projectFilter } : {}),
           ...(pathFilter ? { pathId: pathFilter } : {}),
         },
@@ -122,7 +147,7 @@ export default function AdminSubmissionsPage() {
     } finally {
       if (showSpinner) setIsLoading(false);
     }
-  }, [aiReviewFilter, page, pathFilter, projectFilter, statusFilter]);
+  }, [aiReviewFilter, authenticityRiskFilter, page, pathFilter, projectFilter, statusFilter]);
 
   useEffect(() => {
     let active = true;
@@ -131,6 +156,7 @@ export default function AdminSubmissionsPage() {
         page,
         ...(statusFilter ? { status: statusFilter } : {}),
         ...(aiReviewFilter ? { aiReviewStatus: aiReviewFilter } : {}),
+        ...(authenticityRiskFilter ? { authenticityRiskLevel: authenticityRiskFilter } : {}),
         ...(projectFilter ? { projectId: projectFilter } : {}),
         ...(pathFilter ? { pathId: pathFilter } : {}),
       },
@@ -152,13 +178,17 @@ export default function AdminSubmissionsPage() {
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [aiReviewFilter, page, pathFilter, projectFilter, statusFilter]);
+  }, [aiReviewFilter, authenticityRiskFilter, page, pathFilter, projectFilter, statusFilter]);
 
   useEffect(() => {
-    const hasActiveAiReview = submissions.some(
-      (item) => item.aiReviewStatus === 'QUEUED' || item.aiReviewStatus === 'PROCESSING',
+    const hasActiveJob = submissions.some(
+      (item) =>
+        item.aiReviewStatus === 'QUEUED'
+        || item.aiReviewStatus === 'PROCESSING'
+        || item.authenticityStatus === 'QUEUED'
+        || item.authenticityStatus === 'PROCESSING',
     );
-    if (!hasActiveAiReview) return;
+    if (!hasActiveJob) return;
 
     const timer = window.setInterval(() => {
       void fetchSubmissions(false);
@@ -196,6 +226,21 @@ export default function AdminSubmissionsPage() {
         : 'Could not queue AI code review.');
     } finally {
       setRetryingAiId(null);
+    }
+  };
+
+  const retryAuthenticityCheck = async (submissionId: string) => {
+    setRetryingAuthId(submissionId);
+    setError(null);
+    try {
+      await apiClient.post(`/admin/projects/submissions/${submissionId}/authenticity/retry`);
+      await fetchSubmissions(false);
+    } catch (requestError: unknown) {
+      setError(isAxiosError(requestError)
+        ? requestError.response?.data?.message ?? 'Could not queue repo authenticity check.'
+        : 'Could not queue repo authenticity check.');
+    } finally {
+      setRetryingAuthId(null);
     }
   };
 
@@ -275,6 +320,19 @@ export default function AdminSubmissionsPage() {
               <option value="SKIPPED_UNVERIFIED">Skipped (Git Unverified)</option>
               <option value="NOT_REQUIRED">AI Review Off</option>
             </select>
+            <select
+              value={authenticityRiskFilter}
+              onChange={(event) => {
+                setPage(1);
+                setAuthenticityRiskFilter(event.target.value as '' | AuthenticityRiskLevel);
+              }}
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
+            >
+              <option value="">All authenticity risk levels</option>
+              <option value="HIGH">High Risk</option>
+              <option value="MEDIUM">Medium Risk</option>
+              <option value="LOW">Low Risk</option>
+            </select>
           </div>
         </div>
 
@@ -292,6 +350,16 @@ export default function AdminSubmissionsPage() {
               const aiStatusMeta = AI_STATUS_META[item.aiReviewStatus];
               const aiVerdictMeta = item.aiReviewVerdict ? AI_VERDICT_META[item.aiReviewVerdict] : null;
               const aiReport = item.aiReviewJson;
+              const authStatusMeta = AUTHENTICITY_STATUS_META[item.authenticityStatus ?? 'NOT_CHECKED'];
+              const authRiskMeta = item.authenticityRiskLevel ? AUTHENTICITY_RISK_META[item.authenticityRiskLevel] : null;
+              const authReport = item.authenticityReportJson;
+              const canRetryAuth =
+                item.isLatest
+                && item.status !== 'APPROVED'
+                && item.repoVerificationStatus === 'VERIFIED'
+                && Boolean(item.commitSha)
+                && item.authenticityStatus !== 'QUEUED'
+                && item.authenticityStatus !== 'PROCESSING';
               const canRetryAi =
                 item.isLatest
                 && item.status !== 'APPROVED'
@@ -321,6 +389,9 @@ export default function AdminSubmissionsPage() {
                             AI Verdict: {aiVerdictMeta.label}
                           </span>
                         )}
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${authRiskMeta ? authRiskMeta.badgeClass : authStatusMeta.badgeClass}`}>
+                          {authRiskMeta ? `Repo: ${authRiskMeta.label}` : authStatusMeta.label}
+                        </span>
                         {!item.isLatest && (
                           <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs text-on-surface-variant">
                             Superseded version
@@ -355,6 +426,7 @@ export default function AdminSubmissionsPage() {
                       {item.branchName && <span>Branch: {item.branchName}</span>}
                       {item.commitSha && <span className="font-mono">Commit: {item.commitSha}</span>}
                       <span>Verification: {item.repoVerificationStatus}</span>
+                      {item.submittedGitHubLogin && <span>Verified GitHub: @{item.submittedGitHubLogin}</span>}
                     </div>
                     {item.liveUrl && (
                       <a href={item.liveUrl} target="_blank" rel="noreferrer" className="block text-primary hover:underline">
@@ -364,6 +436,140 @@ export default function AdminSubmissionsPage() {
                     {item.notes && <p className="pt-1 text-heading-gray whitespace-pre-wrap">Notes: {item.notes}</p>}
                     {item.decisionNote && <p className="pt-1 text-body-gray">Previous review note: {item.decisionNote}</p>}
                   </div>
+
+                  <section className="rounded-xl border border-outline-variant bg-surface-container-low/50 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-bold text-heading-gray">Repo Authenticity & Provenance</h3>
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${authStatusMeta.badgeClass}`}>
+                          {authStatusMeta.label}
+                        </span>
+                        {authRiskMeta && authReport && (
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${authRiskMeta.badgeClass}`}>
+                            {authRiskMeta.label} ({authReport.riskScore}/100)
+                          </span>
+                        )}
+                      </div>
+                      {canRetryAuth && (
+                        <button
+                          type="button"
+                          disabled={retryingAuthId === item.id}
+                          onClick={() => void retryAuthenticityCheck(item.id)}
+                          className="rounded-lg border border-outline-variant bg-surface px-3 py-1 text-xs font-semibold text-heading-gray hover:bg-surface-container disabled:opacity-50"
+                        >
+                          {retryingAuthId === item.id
+                            ? 'Queuing…'
+                            : item.authenticityStatus === 'FAILED'
+                              ? 'Retry Authenticity Check'
+                              : 'Re-run Authenticity Check'}
+                        </button>
+                      )}
+                    </div>
+
+                    {(item.authenticityStatus === 'QUEUED' || item.authenticityStatus === 'PROCESSING') && (
+                      <p className="text-xs text-body-gray">
+                        Repository provenance analysis is {item.authenticityStatus === 'QUEUED' ? 'queued' : 'running'}.
+                      </p>
+                    )}
+
+                    {item.authenticityStatus === 'FAILED' && (
+                      <div className="rounded-lg bg-error-container/60 p-3 text-xs text-on-error-container">
+                        <strong>Authenticity check error:</strong> {item.authenticityError ?? 'Unknown failure.'}
+                      </div>
+                    )}
+
+                    {item.authenticityStatus === 'COMPLETED' && authReport && (
+                      <div className="space-y-3 text-xs">
+                        <div className="flex flex-wrap gap-2">
+                          <span className="rounded-full bg-surface px-2.5 py-1 font-medium text-heading-gray border border-outline-variant">
+                            Owner: @{authReport.signals.ownership.repoOwner}{' '}
+                            {authReport.signals.ownership.ownerMatchesVerifiedUser ? '(Verified Match)' : '(Mismatch)'}
+                          </span>
+                          <span className="rounded-full bg-surface px-2.5 py-1 font-medium text-heading-gray border border-outline-variant">
+                            Fork:{' '}
+                            {authReport.signals.fork.untouchedFork
+                              ? 'Untouched Fork'
+                              : authReport.signals.fork.isFork
+                                ? `Yes (${authReport.signals.fork.aheadBy ?? '?'} ahead)`
+                                : 'No'}
+                          </span>
+                          <span className="rounded-full bg-surface px-2.5 py-1 font-medium text-heading-gray border border-outline-variant">
+                            Owner Commits: {authReport.signals.commits.ownerCommitCount}/{authReport.signals.commits.totalInspected}{' '}
+                            ({Math.round(authReport.signals.commits.ownerCommitRatio * 100)}%)
+                            {authReport.signals.commits.cappedAt30 ? ' · capped at 30' : ''}
+                          </span>
+                          {authReport.signals.commits.largestCommitAdditions !== null && (
+                            <span className="rounded-full bg-surface px-2.5 py-1 font-medium text-heading-gray border border-outline-variant">
+                              Largest Commit: +{authReport.signals.commits.largestCommitAdditions} lines / {authReport.signals.commits.largestCommitFiles ?? 0} files
+                            </span>
+                          )}
+                          {authReport.signals.commits.commitSpanHours !== null && (
+                            <span className="rounded-full bg-surface px-2.5 py-1 font-medium text-heading-gray border border-outline-variant">
+                              Commit Span: {authReport.signals.commits.commitSpanHours}h
+                            </span>
+                          )}
+                          {authReport.signals.timeline.createdBeforeUnlockDays !== null && (
+                            <span className="rounded-full bg-surface px-2.5 py-1 font-medium text-heading-gray border border-outline-variant">
+                              Created {authReport.signals.timeline.createdBeforeUnlockDays}d before unlock
+                            </span>
+                          )}
+                        </div>
+
+                        {authReport.flags.length > 0 ? (
+                          <ul className="space-y-1.5">
+                            {authReport.flags.map((flag) => (
+                              <li key={flag.code} className="rounded-lg border border-outline-variant bg-surface p-2.5 space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${AUTHENTICITY_FLAG_BADGE[flag.severity]}`}>
+                                    {flag.severity}
+                                  </span>
+                                  <strong className="text-heading-gray">{flag.title}</strong>
+                                </div>
+                                <p className="text-body-gray">{flag.detail}</p>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-body-gray">No suspicious provenance flags detected.</p>
+                        )}
+
+                        {(authReport.signals.commits.externalAuthors.length > 0 || authReport.signals.identityArtifacts.suspiciousMatches.length > 0) && (
+                          <details className="rounded-lg border border-outline-variant bg-surface p-3">
+                            <summary className="cursor-pointer font-semibold text-heading-gray">
+                              Author & Identity Artifact Details
+                            </summary>
+                            <div className="mt-2 space-y-2 text-body-gray">
+                              {authReport.signals.commits.externalAuthors.length > 0 && (
+                                <div>
+                                  <strong className="block text-heading-gray">External Commit Authors:</strong>
+                                  <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                                    {authReport.signals.commits.externalAuthors.map((author, idx) => (
+                                      <li key={idx}>
+                                        {author.login ? `@${author.login}` : author.name ?? 'Unknown'}{' '}
+                                        {author.email ? `<${author.email}>` : ''} · {author.count} commit(s)
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              {authReport.signals.identityArtifacts.suspiciousMatches.length > 0 && (
+                                <div>
+                                  <strong className="block text-heading-gray">Leftover Identity Artifacts:</strong>
+                                  <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                                    {authReport.signals.identityArtifacts.suspiciousMatches.map((match, idx) => (
+                                      <li key={idx}>
+                                        <code className="font-mono">{match.file}</code> ({match.field}): {match.foundValue} — {match.reason}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          </details>
+                        )}
+                      </div>
+                    )}
+                  </section>
 
                   {(item.aiReviewStatus !== 'NOT_REQUIRED' || item.project.isAiReviewPilot) && (
                     <section className="rounded-xl border border-outline-variant bg-surface-container-low/60 p-4 space-y-3">

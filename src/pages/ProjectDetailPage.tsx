@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { isAxiosError } from 'axios';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import {
   PROJECT_STATUS_META,
@@ -9,6 +9,11 @@ import {
   type ProjectSubmissionStatus,
 } from '../types/project';
 import apiClient from '../utils/auth';
+import {
+  extractGitHubErrorMessage,
+  getGitHubOAuthStatusBanner,
+  startGitHubAccountLink,
+} from '../utils/githubOAuth';
 import { notifyProgressUpdated } from '../utils/progressSync';
 
 const SUBMISSION_STATUS_BADGE: Record<ProjectSubmissionStatus, string> = {
@@ -43,6 +48,18 @@ export default function ProjectDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+  const [isConnectingGitHub, setIsConnectingGitHub] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [githubBanner, setGithubBanner] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    () => getGitHubOAuthStatusBanner(searchParams.get('github')),
+  );
+
+  useEffect(() => {
+    if (!searchParams.has('github')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('github');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const applyDetail = useCallback((data: ProjectDetailResponse) => {
     setDetail(data);
@@ -116,12 +133,44 @@ export default function ProjectDetailPage() {
     }
   };
 
+  const handleConnectGitHub = async () => {
+    setIsConnectingGitHub(true);
+    setGithubBanner(null);
+    try {
+      await startGitHubAccountLink(`/path/projects/${projectId}`);
+    } catch (err: unknown) {
+      setGithubBanner({
+        tone: 'error',
+        text: extractGitHubErrorMessage(err, 'Could not start GitHub authorization.'),
+      });
+      setIsConnectingGitHub(false);
+    }
+  };
+
   const progressStatus = detail?.progress.status ?? 'LOCKED';
   const statusMeta = PROJECT_STATUS_META[progressStatus];
   const latestSubmission = detail?.submissions[0] ?? null;
   const isPendingReview = progressStatus === 'SUBMITTED' || progressStatus === 'RESUBMITTED';
   const canSubmitDirectly = progressStatus === 'NOT_SUBMITTED' || progressStatus === 'CHANGES_REQUESTED';
   const canSubmit = detail !== null && (canSubmitDirectly || (isPendingReview && showUpdateForm));
+  const githubRequiredAndMissing = Boolean(
+    detail?.github?.requireOAuthForSubmission !== false && !detail?.github?.connected,
+  );
+  const enteredOwnerMismatch = (() => {
+    const connectedLogin = detail?.github?.login?.toLowerCase();
+    const trimmed = repositoryUrl.trim();
+    if (!connectedLogin || !trimmed) return null;
+    try {
+      const parsed = new URL(trimmed);
+      const owner = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (owner && owner.toLowerCase() !== connectedLogin) {
+        return owner;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  })();
 
   return (
     <div className="min-h-screen bg-background text-on-surface font-body antialiased pb-24 md:pb-12">
@@ -305,14 +354,56 @@ export default function ProjectDetailPage() {
                       {submitSuccess}
                     </div>
                   )}
+                  {githubBanner && (
+                    <div
+                      className={`rounded-xl p-3 text-sm font-medium ${
+                        githubBanner.tone === 'success'
+                          ? 'bg-secondary-container/50 text-on-secondary-container'
+                          : 'bg-error-container text-on-error-container'
+                      }`}
+                    >
+                      {githubBanner.text}
+                    </div>
+                  )}
                   {submitError && (
                     <div className="rounded-xl bg-error-container p-3 text-sm text-on-error-container">
                       {submitError}
                     </div>
                   )}
 
-                  {canSubmit && (
+                  {canSubmit && githubRequiredAndMissing && (
+                    <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 space-y-3">
+                      <div className="space-y-1">
+                        <strong className="block text-sm text-heading-gray">Connect GitHub to Submit</strong>
+                        <p className="text-xs leading-5 text-body-gray">
+                          Link your GitHub account via OAuth so DevGrid can verify you own the submitted repository.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isConnectingGitHub}
+                        onClick={() => void handleConnectGitHub()}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary shadow-sm hover:bg-primary-container disabled:opacity-60"
+                      >
+                        <span className="material-symbols-outlined text-base">link</span>
+                        {isConnectingGitHub ? 'Redirecting to GitHub...' : 'Connect GitHub Account'}
+                      </button>
+                    </div>
+                  )}
+
+                  {canSubmit && !githubRequiredAndMissing && (
                     <form onSubmit={handleSubmit} className="space-y-4">
+                      {detail.github?.connected && detail.github.login && (
+                        <div className="flex items-center justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2 text-xs">
+                          <span className="text-body-gray">
+                            Verified GitHub:{' '}
+                            <strong className="text-heading-gray">@{detail.github.login}</strong>
+                          </span>
+                          <Link to="/profile" className="font-semibold text-primary hover:underline">
+                            Manage
+                          </Link>
+                        </div>
+                      )}
                       <label className="block text-sm font-medium text-heading-gray">
                         Public GitHub Repository URL *
                         <input
@@ -320,9 +411,18 @@ export default function ProjectDetailPage() {
                           required
                           value={repositoryUrl}
                           onChange={(event) => setRepositoryUrl(event.target.value)}
-                          placeholder="https://github.com/username/project-repo"
+                          placeholder={
+                            detail.github?.login
+                              ? `https://github.com/${detail.github.login}/project-repo`
+                              : 'https://github.com/username/project-repo'
+                          }
                           className="mt-1 block w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm"
                         />
+                        {enteredOwnerMismatch && (
+                          <span className="mt-1 block text-xs text-error">
+                            Repository owner @{enteredOwnerMismatch} must match your connected GitHub account @{detail.github?.login}.
+                          </span>
+                        )}
                       </label>
                       <label className="block text-sm font-medium text-heading-gray">
                         Live Deployment URL (optional https://)
@@ -400,6 +500,16 @@ export default function ProjectDetailPage() {
                                 ? 'GitHub Verified'
                                 : 'URL Validated'}
                             </span>
+                            {submission.authenticityStatus && submission.authenticityStatus !== 'NOT_CHECKED' && (
+                              <span>
+                                · Authenticity:{' '}
+                                {submission.authenticityStatus === 'COMPLETED'
+                                  ? 'Checked'
+                                  : submission.authenticityStatus === 'FAILED'
+                                    ? 'Check unavailable'
+                                    : 'Checking…'}
+                              </span>
+                            )}
                           </div>
                           {submission.liveUrl && (
                             <a href={submission.liveUrl} target="_blank" rel="noreferrer" className="block truncate text-primary hover:underline">
